@@ -78,4 +78,12 @@ export class FileEntity {
    */
   @Column({ type: 'text', nullable: true })
   chapters: string | null;
+
+  /**
+   * Which chapters are the intro/recap/credits, set by hand on /library,
+   * JSON ChapterRoles `{intro?, recap?, credits?}` (positions: 1 = first,
+   * -1 = last); null = from the chapter names. Scans don't change it.
+   */
+  @Column({ name: 'chapter_roles', type: 'text', nullable: true })
+  chapterRoles: string | null;
 }

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { FileEntity } from '../Shared/Entity/file.entity';
 import { TitleEntity } from '../Shared/Entity/title.entity';
 import { TitleRulesService } from '../VideoFiles/TitleRules/title-rules.service';
@@ -12,6 +12,13 @@ import { getMovieQuery, getTitleQuery } from '../Artwork/artwork-query';
 import { imageUrl } from '../Artwork/artwork-index';
 import { ArtworkEntity } from '../Shared/Entity/artwork.entity';
 import { TitleTypeEnum } from '../Shared/Enum/title-type.enum';
+import {
+  ChapterMarkers,
+  getChapterMarkers,
+  parseChapterRoles,
+  parseChapters,
+  toChapterRoles,
+} from '../Shared/Util/chapters';
 
 /** the /library page: titles, their files and the title rules */
 @Injectable()
@@ -39,6 +46,9 @@ export class LibraryService {
         fileName: true,
         hidden: true,
         deleted: true,
+        duration: true,
+        chapters: true,
+        chapterRoles: true,
       },
       where: { deleted: false, relativePath: Not(IsNull()) },
     });
@@ -79,15 +89,25 @@ export class LibraryService {
         ];
         return { ...title, artwork: [...new Set(keys.filter(Boolean))] };
       }),
-      files: files.map((file) => ({
-        id: file.id,
-        titleId: file.titleId,
-        path: file.relativePath,
-        season: file.season,
-        episode: getEpisode(file),
-        hidden: file.hidden,
-        artwork: fileArtwork.get(file.id),
-      })),
+      files: files.map((file) => {
+        const chapters = parseChapters(file.chapters);
+        const roles = parseChapterRoles(file.chapterRoles);
+        return {
+          id: file.id,
+          titleId: file.titleId,
+          path: file.relativePath,
+          season: file.season,
+          episode: getEpisode(file),
+          hidden: file.hidden,
+          artwork: fileArtwork.get(file.id),
+          // chapters: how many (null = not read yet); marks: what they mark
+          chapters: chapters?.length ?? null,
+          marks: chapters?.length
+            ? markKinds(getChapterMarkers(chapters, file.duration, roles))
+            : [],
+          roles: roles ?? undefined,
+        };
+      }),
       rules: await this.titleRulesService.getRules(),
       artwork: Object.fromEntries(
         [...artwork].map(([key, row]) => [key, this.describeArtwork(row)]),
@@ -156,6 +176,61 @@ export class LibraryService {
     return { changed: await this.videoFilesFacade.setHidden(fileIds, hidden) };
   }
 
+  /**
+   * The files' chapters and what they'd mark with these roles (null: from
+   * the names only), for the page's Chapters dialog.
+   */
+  async previewChapterRoles(fileIds: unknown, roles: unknown) {
+    const { ids, chapterRoles } = this.checkChapterRoles(fileIds, roles);
+    const files = ids.length
+      ? await this.fileRepository.find({
+          select: {
+            id: true,
+            relativePath: true,
+            duration: true,
+            chapters: true,
+          },
+          where: { id: In(ids) },
+        })
+      : [];
+
+    return {
+      files: files.map((file) => {
+        const chapters = parseChapters(file.chapters);
+        return {
+          id: file.id,
+          path: file.relativePath,
+          duration: file.duration ?? null,
+          chapters,
+          markers: getChapterMarkers(chapters, file.duration, chapterRoles),
+        };
+      }),
+    };
+  }
+
+  /** which chapters are the intro/recap/credits, null: from the names again */
+  async setChapterRoles(fileIds: unknown, roles: unknown) {
+    const { ids, chapterRoles } = this.checkChapterRoles(fileIds, roles);
+    return {
+      changed: await this.videoFilesFacade.setChapterRoles(ids, chapterRoles),
+    };
+  }
+
+  private checkChapterRoles(fileIds: unknown, roles: unknown) {
+    const chapterRoles = toChapterRoles(roles);
+    if (
+      !Array.isArray(fileIds) ||
+      !fileIds.every((id) => Number.isInteger(id)) ||
+      chapterRoles === undefined
+    ) {
+      throw new BadRequestException(
+        'fileIds (numbers) and roles ({intro, recap, credits}: chapter positions, 1 = first, -1 = last; or null)',
+      );
+    }
+
+    return { ids: fileIds as number[], chapterRoles };
+  }
+
   async reparse() {
     return { changed: await this.videoFilesFacade.reparseTitles() };
   }
@@ -167,4 +242,12 @@ export class LibraryService {
   getChapterReading() {
     return this.videoFilesFacade.getChapterReading();
   }
+}
+
+/** the kinds of marks, in play order */
+function markKinds(markers: ChapterMarkers): string[] {
+  return [
+    ...new Set(markers.skip.map((segment) => segment.kind)),
+    ...(markers.creditsAt !== null ? ['credits'] : []),
+  ];
 }

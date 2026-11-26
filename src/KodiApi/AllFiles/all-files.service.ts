@@ -31,6 +31,7 @@ import {
   ChapterMarkers,
   getChapterMarkers,
   getPlayLength,
+  parseChapterRoles,
   parseChapters,
 } from '../../Shared/Util/chapters';
 
@@ -855,10 +856,11 @@ function formatKodiDate(time: number): string {
   )}.${date.getFullYear()}`;
 }
 
-/** intros/recaps and end credits from the file's chapters */
+/** intros/recaps and end credits from the file's chapters (and roles set by hand) */
 function getMarkers(fileEntity: FileEntity): ChapterMarkers {
   return getChapterMarkers(
     parseChapters(fileEntity.chapters),
     fileEntity.duration,
+    parseChapterRoles(fileEntity.chapterRoles),
   );
 }

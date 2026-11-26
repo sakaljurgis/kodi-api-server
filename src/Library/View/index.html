@@ -89,6 +89,36 @@
     .art form .hint { flex-basis: 100%; font-size: 12px; color: var(--muted); }
     .row .thumb { width: 23px; height: 34px; object-fit: cover; border-radius: 2px; background: var(--hover); flex: none; align-self: center; }
     footer { padding: 0 16px 16px; color: var(--muted); font-size: 12px; }
+    input.pick { margin: 0; align-self: center; flex: none; }
+    .tag.by-hand { border-color: var(--accent); }
+    .picks { display: flex; gap: 4px; align-items: baseline; font-size: 12px; color: var(--muted); margin: -4px 0 8px; }
+    .selbar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 8px 16px; margin: 12px -16px -16px; background: var(--sel); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+    .selbar .what { flex: 1; }
+    dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 0; width: min(900px, calc(100% - 32px)); max-height: calc(100vh - 48px); }
+    dialog[open] { display: flex; flex-direction: column; }
+    dialog::backdrop { background: rgba(0, 0, 0, .45); }
+    dialog .dlg-head { padding: 14px 16px 0; }
+    dialog .dlg-head h2 { margin: 0 0 4px; font-size: 18px; }
+    dialog .dlg-head p { margin: 0; font-size: 12px; }
+    dialog .roles { display: grid; grid-template-columns: max-content max-content; gap: 8px 12px; align-items: center; padding: 12px 16px 4px; }
+    dialog .summary { padding: 4px 16px 10px; font-size: 13px; }
+    dialog .preview { overflow: auto; flex: 1 1 auto; min-height: 120px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 16px; }
+    .pf { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .pf:last-child { border-bottom: 0; }
+    .pf .top { display: flex; gap: 8px; align-items: baseline; }
+    .pf .name { flex: 1; overflow-wrap: anywhere; font-weight: 600; font-size: 13px; }
+    .pf .result { font-size: 12px; margin-top: 4px; }
+    dialog .note { font-size: 12px; color: var(--err); margin: 2px 0 0; }
+    table.chs { border-collapse: collapse; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+    table.chs td { padding: 1px 10px 1px 4px; vertical-align: baseline; }
+    table.chs td.t { overflow-wrap: anywhere; }
+    table.chs td.n, table.chs td.k { color: var(--muted); }
+    tr.ch-intro, tr.ch-recap { background: var(--show-bg); }
+    tr.ch-credits { background: var(--movie-bg); }
+    tr.ch-intro td.k, tr.ch-recap td.k { color: var(--show); font-weight: 600; }
+    tr.ch-credits td.k { color: var(--movie); font-weight: 600; }
+    dialog .dlg-foot { display: flex; gap: 8px; align-items: center; padding: 12px 16px; }
+    dialog .dlg-foot .spacer { flex: 1; }
     [hidden] { display: none !important; }
     @media (max-width: 760px) {
       header { flex-wrap: wrap; }
@@ -123,6 +153,7 @@
           <option value="show">Shows</option>
           <option value="hidden">With hidden files</option>
           <option value="noart">Without artwork</option>
+          <option value="nocredits">Shows: chapters, no credits mark</option>
         </select>
       </div>
       <div class="count" id="count"></div>
@@ -152,11 +183,12 @@
 </main>
 <footer>Posters and backdrops from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
 <div id="toast"></div>
+<dialog id="chapters-dialog"></dialog>
 
 <datalist id="title-options"></datalist>
 
 <script>
-  const state = { titles: [], files: [], rules: [], artwork: {}, byTitle: new Map(), selected: null, busy: false };
+  const state = { titles: [], files: [], rules: [], artwork: {}, byTitle: new Map(), selected: null, busy: false, picked: new Set(), pickedTitle: null };
   const $ = (id) => document.getElementById(id);
 
   /** element helper: h('div', {class: 'x', onclick}, 'text', child) */
@@ -279,6 +311,7 @@
       const files = state.byTitle.get(t.id) || [];
       if (type === 'hidden' ? !files.some((f) => f.hidden)
         : type === 'noart' ? !t.artwork.some((key) => !state.artwork[key]?.tmdbId)
+        : type === 'nocredits' ? t.type !== 'show' || !files.some(lacksCredits)
         : type && t.type !== type) continue;
       let hit = null;
       if (words.length && !has(t.title)) {
@@ -310,6 +343,20 @@
   function hiddenTag(files) {
     const n = files.filter((f) => f.hidden).length;
     return n > 0 && h('span', { class: 'tag', title: 'Hidden from the lists (Kodi, SKLK TV)' }, n === files.length ? 'hidden' : n + ' hidden');
+  }
+
+  /** has chapters, but none marks the end credits (Up next comes at the default time) */
+  const lacksCredits = (f) => f.chapters >= 2 && !f.marks.includes('credits') && !isSample(f.path);
+
+  /** "8 ch · intro · credits", ✎ when picked by hand */
+  function chapterTag(f) {
+    if (!f.chapters) return null;
+    const marks = f.marks || [];
+    return h('span', {
+      class: 'tag' + (f.roles ? ' by-hand' : ''),
+      title: f.chapters + ' chapters; ' + (marks.length ? 'marks for players: ' + marks.join(', ') : 'no intro/recap/credits marks') +
+        (f.roles ? ' (chapters picked by hand)' : ''),
+    }, f.chapters + ' ch' + (marks.length ? ' · ' + marks.join(' · ') : '') + (f.roles ? ' ✎' : ''));
   }
 
   /** hides files from the lists or shows them again */
@@ -362,6 +409,9 @@
 
     const seasons = new Set(files.map((f) => f.season).filter(Boolean));
     const myRules = rulesFor(t, files);
+    if (state.pickedTitle !== t.id) { state.picked = new Set(); state.pickedTitle = t.id; }
+    state.picked = new Set(files.filter((f) => state.picked.has(f.id)).map((f) => f.id));
+    const pickOnly = (list) => { state.picked = new Set(list.map((f) => f.id)); syncPicks(); };
 
     fill($('detail'),
       h('h2', {}, t.title, badge(t.type)),
@@ -381,7 +431,47 @@
       myRules.length > 0 && h('h3', {}, 'Rules for this title'),
       myRules.map((r) => ruleRow(r, anchor)),
       h('h3', {}, 'Files by release'),
+      h('div', { class: 'picks' }, 'Select:',
+        h('button', { class: 'link', onclick: () => pickOnly(files) }, 'all'), '·',
+        h('button', { class: 'link', onclick: () => pickOnly(files.filter((f) => f.chapters)) }, 'with chapters'), '·',
+        h('button', { class: 'link', onclick: () => pickOnly(files.filter(lacksCredits)) }, 'chapters, no credits mark'), '·',
+        h('button', { class: 'link', onclick: () => pickOnly([]) }, 'none')),
       [...releases].map(([release, releaseFiles]) => releaseBox(t, release, releaseFiles)),
+      h('div', { class: 'selbar', id: 'selbar', hidden: true }),
+    );
+    syncPicks();
+  }
+
+  // ---- picking files (for the chapters dialog) ----
+
+  /** a checkbox for some files: a release's (all of them) or one */
+  function pickBox(files, label) {
+    const box = h('input', {
+      type: 'checkbox', class: 'pick', 'aria-label': label,
+      onchange: () => { for (const f of files) box.checked ? state.picked.add(f.id) : state.picked.delete(f.id); syncPicks(); },
+    });
+    box.pickFiles = files;
+    return box;
+  }
+
+  /** checkboxes and the selection bar after a change */
+  function syncPicks() {
+    document.querySelectorAll('#detail input.pick').forEach((box) => {
+      const n = box.pickFiles.filter((f) => state.picked.has(f.id)).length;
+      box.checked = n > 0 && n === box.pickFiles.length;
+      box.indeterminate = n > 0 && n < box.pickFiles.length;
+    });
+    const bar = $('selbar');
+    if (!bar) return;
+    const files = state.files.filter((f) => state.picked.has(f.id));
+    bar.hidden = !files.length;
+    const withChapters = files.filter((f) => f.chapters).length;
+    fill(bar,
+      h('span', { class: 'what' }, files.length + (files.length === 1 ? ' file' : ' files') + ' selected' +
+        (withChapters < files.length ? ' · ' + withChapters + ' with chapters' : '')),
+      h('button', { class: 'primary', onclick: () => openChapters(files), disabled: !withChapters || state.busy,
+        title: 'Pick which chapter is the intro, recap or end credits when their names don\'t say' }, 'Chapters…'),
+      h('button', { onclick: () => { state.picked.clear(); syncPicks(); } }, 'Select none'),
     );
   }
 
@@ -397,8 +487,10 @@
       box.querySelector('form.fix input[name=title]').focus();
     };
     box.append(h('div', { class: 'release-head' },
+      pickBox(files, loose ? 'Select this file' : 'Select every file in this folder'),
       loose && epLabel(files[0]) && h('span', { class: 'ep' }, epLabel(files[0])),
       h('span', { class: 'name' }, release),
+      loose && chapterTag(files[0]),
       !loose && h('span', { class: 'muted' }, files.length),
       hiddenTag(files),
       visible.length > 0 && h('button', { title: 'Hide ' + what + ' from the lists (Kodi, SKLK TV); stays on disk and keeps seeding. Files found later stay listed.', onclick: () => setHidden(visible, true) }, 'Hide'),
@@ -409,8 +501,10 @@
       files.sort((a, b) => (a.season || 0) - (b.season || 0) || (a.episode || 0) - (b.episode || 0) || a.path.localeCompare(b.path, undefined, { numeric: true }));
       for (const f of files) {
         box.append(h('div', { class: 'file' + (f.hidden ? ' is-hidden' : '') },
+          pickBox([f], 'Select this file'),
           h('span', { class: 'ep' }, epLabel(f)),
           h('span', { class: 'name' }, f.path.slice(release.length + 1)),
+          chapterTag(f),
           isSample(f.path) && h('span', { class: 'tag' }, 'sample'),
           f.hidden && h('span', { class: 'tag' }, 'hidden'),
           h('button', { class: 'link', onclick: () => setHidden([f], !f.hidden) }, f.hidden ? 'Unhide' : 'Hide'),
@@ -419,6 +513,140 @@
       }
     }
     return box;
+  }
+
+  // ---- chapters dialog: which chapter is the intro / recap / end credits ----
+
+  const KINDS = { intro: 'Intro', recap: 'Recap', credits: 'End credits' };
+  /** what the server checks a picked chapter against (Shared/Util/chapters.ts) */
+  const FIT = {
+    intro: '10 s–5 min long, starting in the first quarter',
+    recap: '10 s–5 min long, starting in the first quarter',
+    credits: 'starting in the second half',
+  };
+  const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  /** a chapter position: 1 = first, -1 = last */
+  const positionLabel = (p) => (p > 0 ? ordinal(p) : p === -1 ? 'last' : ordinal(-p) + ' last');
+  const chapterAt = (chapters, p) => (p > 0 ? chapters[p - 1] : chapters[chapters.length + p]);
+  const clock = (seconds) => {
+    const s = Math.round(seconds), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
+  };
+  const hasMark = (markers, kind) => (kind === 'credits' ? markers.creditsAt !== null : markers.skip.some((s) => s.kind === kind));
+  const markOf = (ch, markers) => (markers.creditsAt === ch.start ? 'credits' : markers.skip.find((s) => ch.start >= s.start && ch.start < s.end)?.kind);
+  const byEpisode = (a, b) => (a.season || 0) - (b.season || 0) || (a.episode || 0) - (b.episode || 0) || a.path.localeCompare(b.path, undefined, { numeric: true });
+
+  function roleSelect(kind, most, value) {
+    const positions = [...Array.from({ length: most }, (_, i) => i + 1), -1, -2, -3];
+    if (value && !positions.includes(value)) positions.push(value);
+    return h('select', { 'aria-label': KINDS[kind] },
+      h('option', { value: '' }, 'from the chapter names'),
+      positions.map((p) => h('option', { value: p, selected: p === value }, positionLabel(p) + ' chapter')));
+  }
+
+  /** pick the chapters for these files, with a preview of what each file gets */
+  function openChapters(picked) {
+    const files = [...picked].sort(byEpisode);
+    const dialog = $('chapters-dialog');
+    // starts from the most common setting: saving then only changes the other files
+    const saved = new Map();
+    for (const f of files) { const key = JSON.stringify(f.roles || null); saved.set(key, (saved.get(key) || 0) + 1); }
+    const initial = JSON.parse([...saved].sort((a, b) => b[1] - a[1])[0][0]) || {};
+    const most = Math.min(20, Math.max(3, ...files.map((f) => f.chapters || 0)));
+    const selects = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, roleSelect(kind, most, initial[kind])]));
+    const roles = () => {
+      const r = {};
+      for (const [kind, select] of Object.entries(selects)) if (select.value) r[kind] = Number(select.value);
+      return Object.keys(r).length ? r : null;
+    };
+    const summary = h('div', { class: 'summary muted' }, 'Loading…');
+    const preview = h('div', { class: 'preview' });
+    const ids = files.map((f) => f.id);
+
+    let seq = 0;
+    const refresh = async () => {
+      const mine = ++seq, r = roles();
+      try {
+        const data = await api('POST', '/library/chapter-roles/preview', { fileIds: ids, roles: r });
+        if (mine !== seq) return;
+        const byId = new Map(data.files.map((x) => [x.id, x]));
+        const rows = files.map((f) => ({ f, x: byId.get(f.id) })).filter(({ x }) => x);
+        const counts = Object.keys(KINDS)
+          .map((kind) => [kind, rows.filter(({ x }) => hasMark(x.markers, kind)).length])
+          .filter(([kind, n]) => n || r?.[kind]);
+        fill(summary, counts.length
+          ? counts.map(([kind, n]) => KINDS[kind] + ' on ' + n + ' of ' + rows.length).join(' · ')
+          : 'No marks on these files.');
+        fill(preview, rows.map(({ f, x }) => previewFile(f, x, r)));
+      } catch (e) {
+        if (mine === seq) toast(e.message, true);
+      }
+    };
+    Object.values(selects).forEach((select) => select.addEventListener('change', refresh));
+
+    const save = async (r) => {
+      if (await mutate('POST', '/library/chapter-roles', { fileIds: ids, roles: r }, { fileId: ids[0] }, r ? 'Chapters saved' : 'Back to the chapter names')) {
+        dialog.close();
+      }
+    };
+    fill(dialog,
+      h('div', { class: 'dlg-head' },
+        h('h2', {}, 'Chapters of ' + files.length + (files.length === 1 ? ' file' : ' files')),
+        h('p', { class: 'muted' }, 'For files whose chapter names don\'t say which is the intro or the end credits. Players get Skip intro / recap ' +
+          'buttons and the Up next popup when the credits start. A picked chapter that doesn\'t fit (intros and recaps: ' + FIT.intro +
+          '; credits: ' + FIT.credits + ') marks nothing in that file.'),
+        saved.size > 1 && h('p', { class: 'note' }, 'These files have different settings (' + saved.size + '); this starts from the most common one. Saving sets the same for all of them.'),
+      ),
+      h('div', { class: 'roles' }, Object.keys(KINDS).map((kind) => [h('label', {}, KINDS[kind]), selects[kind]])),
+      summary,
+      preview,
+      h('div', { class: 'dlg-foot' },
+        files.some((f) => f.roles) && h('button', { onclick: () => save(null), title: 'Forget the picked chapters of these files; marks come from the chapter names again' }, 'Back to names'),
+        h('span', { class: 'spacer' }),
+        h('button', { onclick: () => dialog.close() }, 'Cancel'),
+        h('button', { class: 'primary', onclick: () => save(roles()) }, 'Save'),
+      ),
+    );
+    dialog.showModal();
+    refresh();
+  }
+
+  /** one file in the dialog: its chapters, what they mark, why a pick doesn't fit */
+  function previewFile(f, x, r) {
+    const notes = [];
+    if (x.chapters === null) notes.push('Chapters not read yet (Read chapters at the top).');
+    else if (!x.chapters.length) notes.push('No chapters.');
+    else {
+      for (const [kind, p] of Object.entries(r || {})) {
+        if (hasMark(x.markers, kind)) continue;
+        const ch = chapterAt(x.chapters, p);
+        notes.push(KINDS[kind] + ': ' + (ch
+          ? 'the ' + positionLabel(p) + ' chapter (at ' + clock(ch.start) + ', ' + clock(ch.end - ch.start) + ' long) doesn\'t fit (' + FIT[kind] + ').'
+          : 'there\'s no ' + positionLabel(p) + ' chapter (' + x.chapters.length + ' in all).'));
+      }
+    }
+    const m = x.markers;
+    const result = [
+      ...m.skip.map((s) => 'Skip ' + s.kind + ' ' + clock(s.start) + '–' + clock(s.end)),
+      m.creditsAt !== null ? 'Up next at ' + clock(m.creditsAt) + ' (credits)' : 'Up next at the default time',
+    ];
+    return h('div', { class: 'pf' },
+      h('div', { class: 'top' },
+        epLabel(f) && h('span', { class: 'ep' }, epLabel(f)),
+        h('span', { class: 'name' }, fileName(f.path)),
+        x.duration > 0 && h('span', { class: 'muted' }, clock(x.duration))),
+      x.chapters?.length > 0 && h('table', { class: 'chs' }, x.chapters.map((ch, i) => {
+        const kind = markOf(ch, m);
+        return h('tr', { class: kind ? 'ch-' + kind : '' },
+          h('td', { class: 'n' }, i + 1),
+          h('td', {}, clock(ch.start)),
+          h('td', { class: 'n' }, clock(ch.end - ch.start)),
+          h('td', { class: 't' }, ch.title || '—'),
+          h('td', { class: 'k' }, kind ? KINDS[kind] : ''));
+      })),
+      x.chapters?.length > 0 && h('div', { class: 'result' }, result.join(' · ')),
+      notes.map((note) => h('div', { class: 'note' }, note)),
+    );
   }
 
   /** a match on TMDB: a movie title's film (one per year) or a show */

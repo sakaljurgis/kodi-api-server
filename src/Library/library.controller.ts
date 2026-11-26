@@ -64,6 +64,21 @@ export class LibraryController {
     return this.libraryService.readChapters();
   }
 
+  /**
+   * `{fileIds, roles}` → each file's chapters and the marks they'd give with
+   * those roles (`{intro?, recap?, credits?}`, positions: 1 = first, -1 = last)
+   */
+  @Post('chapter-roles/preview')
+  previewChapterRoles(@Body() body: { fileIds: number[]; roles: unknown }) {
+    return this.libraryService.previewChapterRoles(body?.fileIds, body?.roles);
+  }
+
+  /** `{fileIds, roles}` → `{changed}`; roles null: from the names again */
+  @Post('chapter-roles')
+  setChapterRoles(@Body() body: { fileIds: number[]; roles: unknown }) {
+    return this.libraryService.setChapterRoles(body?.fileIds, body?.roles);
+  }
+
   /** every automatic match searched again; answers when done */
   @Post('artwork/refetch')
   refetchArtwork() {

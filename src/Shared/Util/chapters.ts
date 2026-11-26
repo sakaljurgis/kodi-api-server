@@ -12,6 +12,22 @@ export interface SkipSegment {
   end: number;
 }
 
+/**
+ * Which chapters are what, set by hand on /library for files whose chapter
+ * names don't say (files.chapter_roles): a position, 1 = the first chapter,
+ * -1 = the last. A kind set here isn't taken from the names.
+ */
+export interface ChapterRoles {
+  intro?: number;
+  recap?: number;
+  credits?: number;
+}
+
+type MarkerKind = keyof ChapterRoles;
+const KINDS: MarkerKind[] = ['intro', 'recap', 'credits'];
+/** more than any file has; keeps a typo out of the db */
+const MAX_POSITION = 99;
+
 /** what a file's chapters mark, for players */
 export interface ChapterMarkers {
   /** intros and recaps, in order */
@@ -87,10 +103,75 @@ export function getPlayLength(
     : Math.max(0, ...(chapters ?? []).map((chapter) => chapter.end));
 }
 
-/** intros, recaps and end credits by the chapters' names, see NAMES */
+/** files.chapter_roles; null if none set */
+export function parseChapterRoles(json: string | null): ChapterRoles | null {
+  if (!json) {
+    return null;
+  }
+  try {
+    return toChapterRoles(JSON.parse(json)) ?? null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * ChapterRoles from a request (or the db), keys in a fixed order; null if
+ * none is set (`null`, `{}`, all empty); undefined if it isn't one.
+ */
+export function toChapterRoles(
+  input: unknown,
+): ChapterRoles | null | undefined {
+  if (input === null || input === undefined) {
+    return null;
+  }
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    return undefined;
+  }
+  const roles: ChapterRoles = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (value === null || value === undefined || value === 0) {
+      continue;
+    }
+    if (
+      !KINDS.includes(key as MarkerKind) ||
+      !Number.isInteger(value) ||
+      Math.abs(value as number) > MAX_POSITION
+    ) {
+      return undefined;
+    }
+  }
+  for (const kind of KINDS) {
+    const position = (input as ChapterRoles)[kind];
+    if (position) {
+      roles[kind] = position;
+    }
+  }
+
+  return Object.keys(roles).length ? roles : null;
+}
+
+/** the chapter at a position: 1 = the first, -1 = the last */
+export function chapterAt(
+  chapters: Chapter[],
+  position: number,
+): Chapter | undefined {
+  return position > 0
+    ? chapters[position - 1]
+    : chapters[chapters.length + position];
+}
+
+/**
+ * Intros, recaps and end credits: the chapters picked by hand (roles), the
+ * other kinds by the chapters' names (see NAMES). Either way intros and
+ * recaps must start in the first quarter and last 10 s–5 min, credits start
+ * in the second half (a picked chapter that doesn't fit marks nothing: the
+ * Nth chapter isn't the intro in every episode).
+ */
 export function getChapterMarkers(
   chapters: Chapter[] | null,
   duration: number | null,
+  roles?: ChapterRoles | null,
 ): ChapterMarkers {
   const markers: ChapterMarkers = { skip: [], creditsAt: null };
   const length = getPlayLength(chapters, duration);
@@ -98,9 +179,24 @@ export function getChapterMarkers(
     return markers;
   }
 
+  const picked = new Map<Chapter, MarkerKind>();
+  for (const kind of KINDS) {
+    const chapter = roles?.[kind] ? chapterAt(chapters, roles[kind]) : null;
+    if (chapter && !picked.has(chapter)) {
+      picked.set(chapter, kind);
+    }
+  }
+  const kindOf = (chapter: Chapter): MarkerKind | null => {
+    if (picked.has(chapter)) {
+      return picked.get(chapter);
+    }
+    const kind = kindByName(chapter.title);
+    return kind && !roles?.[kind] ? kind : null;
+  };
+
   for (const chapter of chapters) {
-    const name = chapter.title.replace(/^\d+\s*[.):-]\s*/, '').trim();
-    if (NAMES.credits.test(name)) {
+    const kind = kindOf(chapter);
+    if (kind === 'credits') {
       if (
         markers.creditsAt === null &&
         chapter.start >= length * CREDITS_AFTER &&
@@ -110,12 +206,6 @@ export function getChapterMarkers(
       }
       continue;
     }
-
-    const kind = NAMES.intro.test(name)
-      ? 'intro'
-      : NAMES.recap.test(name)
-      ? 'recap'
-      : null;
     if (!kind || chapter.start >= length * SKIP_BEFORE) {
       continue;
     }
@@ -133,6 +223,18 @@ export function getChapterMarkers(
       segment.end - segment.start <= MAX_SKIP,
   );
   return markers;
+}
+
+/** what a chapter's name says it is (after a "2. " numbering), see NAMES */
+function kindByName(title: string): MarkerKind | null {
+  const name = title.replace(/^\d+\s*[.):-]\s*/, '').trim();
+  return NAMES.credits.test(name)
+    ? 'credits'
+    : NAMES.intro.test(name)
+    ? 'intro'
+    : NAMES.recap.test(name)
+    ? 'recap'
+    : null;
 }
 
 function roundTime(seconds: number): number {

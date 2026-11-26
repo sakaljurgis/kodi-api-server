@@ -11,6 +11,7 @@ import {
 import NotificationResponse from '../KodiApi/Dto/notification-response.dto';
 import { Stats } from 'fs';
 import { stat, unlink } from 'fs/promises';
+import { ChapterRoles } from '../Shared/Util/chapters';
 
 @Injectable()
 export class VideoFilesFacade {
@@ -62,6 +63,34 @@ export class VideoFilesFacade {
     );
 
     return result.affected ?? 0;
+  }
+
+  /**
+   * Sets which chapters are the intro/recap/credits (null: from the names
+   * again); how many files changed.
+   */
+  async setChapterRoles(
+    fileIds: number[],
+    roles: ChapterRoles | null,
+  ): Promise<number> {
+    const json = roles ? JSON.stringify(roles) : null;
+    const files = fileIds.length
+      ? await this.fileRepository.find({
+          select: { id: true, chapterRoles: true },
+          where: { id: In(fileIds) },
+        })
+      : [];
+    const toChange = files
+      .filter((file) => (file.chapterRoles ?? null) !== json)
+      .map((file) => file.id);
+    if (toChange.length) {
+      await this.fileRepository.update(
+        { id: In(toChange) },
+        { chapterRoles: json },
+      );
+    }
+
+    return toChange.length;
   }
 
   async getFile(fileId: number): Promise<FileEntity | null> {
