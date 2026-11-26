@@ -7,7 +7,10 @@ WORKDIR /srv/app
 
 # dependencies first: this layer is reused while package*.json don't change
 COPY package.json package-lock.json /srv/app/
-RUN npm ci
+# registry to install from, empty = npmjs: CapRover passes the app's env vars to ARGs
+# (NPM_REGISTRY set there), docker-compose from .env; kept out of the repo
+ARG NPM_REGISTRY
+RUN npm ci ${NPM_REGISTRY:+--registry=$NPM_REGISTRY}
 
 COPY ./ /srv/app
 # build here, not when the container starts: CapRover builds the image while the old

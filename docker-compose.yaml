@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: ./Dockerfile
+      args:
+        # npm registry for the image's npm ci (from .env; empty = npmjs)
+        - NPM_REGISTRY=${NPM_REGISTRY:-}
 #    working_dir: /srv/app/
     volumes:
       - .:/srv/app/
