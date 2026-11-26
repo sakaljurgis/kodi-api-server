@@ -67,6 +67,7 @@ export class WatchStateService {
 
     const state = existing ?? this.create(fileId);
     const duration = report.duration ?? state.duration ?? fileEntity.duration;
+    const at = Math.min(report.at ?? Date.now(), Date.now());
 
     if (
       report.event === 'end' ||
@@ -78,6 +79,7 @@ export class WatchStateService {
       }
       state.watched = true;
       state.position = 0;
+      state.finishedAt = at;
     } else if (report.position >= MIN_POSITION) {
       state.position = report.position;
     }
@@ -85,8 +87,8 @@ export class WatchStateService {
     if (duration > 0) {
       state.duration = duration;
     }
-    state.lastPlayed = Math.min(report.at ?? Date.now(), Date.now());
-    state.updatedAt = state.lastPlayed;
+    state.lastPlayed = at;
+    state.updatedAt = at;
     state.client = report.client;
     state.hidden = false;
 
@@ -112,6 +114,7 @@ export class WatchStateService {
       state.hidden = false;
       state.updatedAt = now;
       state.lastPlayed = watched ? now : null;
+      state.finishedAt = watched ? now : null;
       return state;
     });
 
@@ -155,9 +158,9 @@ export class WatchStateService {
 
   /**
    * What to watch next, one file per title, latest activity first: the title's
-   * last played file while it's unfinished or has a resume point (a rewatch
-   * stopped halfway), or for shows the next episode after it that wasn't played
-   * in this run (see findNextEpisode). Only titles played in the last CONTINUE_WATCHING_MONTHS;
+   * last played file while it's unfinished (see isFinished: also a rewatch
+   * stopped halfway or right after it started), or for shows the next episode
+   * after it that wasn't played in this run (see findNextEpisode). Only titles played in the last CONTINUE_WATCHING_MONTHS;
    * finished movies and shows are left out, and so are files hidden from
    * Continue watching.
    * Files come with their title (and its live files) and torrent.
@@ -210,7 +213,7 @@ export class WatchStateService {
 
       let next: FileEntity | null = last;
       const lastState = states.get(last.id);
-      if (lastState.watched && !(lastState.position > 0)) {
+      if (isFinished(lastState)) {
         next =
           last.title.type === TitleTypeEnum.show
             ? this.findNextEpisode(titleFiles, last, states)
@@ -328,10 +331,24 @@ export class WatchStateService {
     state.watched = false;
     state.playCount = 0;
     state.lastPlayed = null;
+    state.finishedAt = null;
     state.updatedAt = Date.now();
     state.client = null;
     state.hidden = false;
 
     return state;
   }
+}
+
+/**
+ * Watched, and not played again since: a resume point (a rewatch stopped
+ * halfway) or a play after it was last finished (a rewatch stopped before the
+ * resume point moves, MIN_POSITION, or that broke off) makes it unfinished.
+ */
+function isFinished(state: WatchStateEntity): boolean {
+  return (
+    state.watched &&
+    !(state.position > 0) &&
+    !(state.lastPlayed > (state.finishedAt ?? state.lastPlayed))
+  );
 }

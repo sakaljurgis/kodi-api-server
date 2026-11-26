@@ -26,6 +26,13 @@ export class WatchStateEntity {
   @Column({ name: 'last_played' })
   lastPlayed: number | null;
 
+  /**
+   * when it was last finished (watched at the end or marked watched); null
+   * if never. Played again after that without finishing = a rewatch in progress.
+   */
+  @Column({ name: 'finished_at', type: 'integer', nullable: true })
+  finishedAt: number | null;
+
   @Column({ name: 'updated_at' })
   updatedAt: number;
 
