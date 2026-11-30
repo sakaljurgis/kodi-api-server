@@ -658,10 +658,31 @@ export class AllFilesService {
       throw new NotFoundException(`subtitle #${id} not found`);
     }
 
-    response
-      .status(200)
-      .set({ 'Content-Type': content.contentType, 'Cache-Control': 'no-cache' })
-      .send(content.body);
+    const headers = {
+      'Content-Type': content.contentType,
+      'Cache-Control': 'no-cache',
+    };
+    if (content.text !== undefined) {
+      response.status(200).set(headers).send(content.text);
+      return;
+    }
+    // ranges answered (206), as for videos
+    response.sendFile(
+      content.path,
+      {
+        headers,
+        acceptRanges: true,
+        cacheControl: false,
+        etag: false,
+        lastModified: false,
+        dotfiles: 'allow',
+      },
+      (error) => {
+        if (error && !response.headersSent) {
+          response.status(404).end();
+        }
+      },
+    );
   }
 
   getHRFileSize(size: number) {

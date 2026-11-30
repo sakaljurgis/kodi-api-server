@@ -44,7 +44,13 @@ const CONTENT_TYPES: Record<SubtitleFormat, string> = {
 };
 
 export interface SubtitleContent {
-  body: Buffer | string;
+  /** a text subtitle, converted to UTF-8 */
+  text?: string;
+  /**
+   * a file to send as it is, with range requests: Kodi reads a VobSub's .sub
+   * in pieces (and gives up on it if a range comes back as the whole file)
+   */
+  path?: string;
   contentType: string;
 }
 
@@ -254,9 +260,9 @@ export class SubtitlesService {
   }
 
   /**
-   * A subtitle's bytes to serve: text ones as UTF-8; a VobSub's .idx, or its
-   * .sub when the asked name ends in .sub (Kodi asks for both). Null if it's
-   * gone.
+   * What to serve for a subtitle: text ones as UTF-8; a VobSub's .idx, or its
+   * .sub when the asked name ends in .sub (Kodi asks for both), as files.
+   * Null if it's gone.
    */
   async getContent(id: number, name: string): Promise<SubtitleContent | null> {
     const row = await this.subtitles.findOne({ where: { id, deleted: false } });
@@ -266,24 +272,20 @@ export class SubtitlesService {
     try {
       if (row.format === 'vobsub') {
         if (posix.extname(name).toLowerCase() !== '.sub') {
-          return {
-            body: await readFile(row.path),
-            contentType: CONTENT_TYPES.vobsub,
-          };
+          await stat(row.path);
+          return { path: row.path, contentType: CONTENT_TYPES.vobsub };
         }
         const folder = posix.dirname(row.path);
         const subPath = posix.join(
           folder,
           getVobSubPath(row.path, await readdir(folder)),
         );
-        return {
-          body: await readFile(subPath),
-          contentType: 'application/octet-stream',
-        };
+        await stat(subPath);
+        return { path: subPath, contentType: 'application/octet-stream' };
       }
 
       return {
-        body: decodeSubtitle(await readFile(row.path)).text,
+        text: decodeSubtitle(await readFile(row.path)).text,
         contentType: CONTENT_TYPES[row.format as SubtitleFormat],
       };
     } catch (e) {
