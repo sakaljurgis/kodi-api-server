@@ -6,6 +6,7 @@ import { TitleTypeEnum } from '../../Shared/Enum/title-type.enum';
 import { KodiApiResponse } from '../Dto/kodi-api-response.type';
 import NotificationResponse from '../Dto/notification-response.dto';
 import { UpNextDto } from './up-next.dto';
+import { SubtitlesDto } from './subtitles.dto';
 
 @Controller('api/all')
 export class AllFilesController {
@@ -128,6 +129,22 @@ export class AllFilesController {
   @Get('next/:fileId')
   getUpNext(@Param('fileId') fileId: string): Promise<UpNextDto> {
     return this.allFilesService.getUpNext(fileId);
+  }
+
+  /** plain JSON for players: the subtitle files to add to a file */
+  @Get('subtitles/:fileId')
+  getSubtitles(@Param('fileId') fileId: string): Promise<SubtitlesDto> {
+    return this.allFilesService.getSubtitles(fileId);
+  }
+
+  /** a subtitle file (UTF-8); name: as in its url (Kodi reads it), only its extension matters here */
+  @Get('subtitle/:id/:name')
+  getSubtitle(
+    @Param('id') id: string,
+    @Param('name') name: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.allFilesService.sendSubtitle(id, name, response);
   }
 
   /** versionId: any file of a version (release) of the season */

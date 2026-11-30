@@ -6,9 +6,16 @@ import { StreamerModule } from '../../Streamer/streamer.module';
 import { VideoFilesModule } from '../../VideoFiles/video-files.module';
 import { WatchStateModule } from '../../WatchState/watch-state.module';
 import { ArtworkModule } from '../../Artwork/artwork.module';
+import { SubtitlesModule } from '../../Subtitles/subtitles.module';
 
 @Module({
-  imports: [StreamerModule, VideoFilesModule, WatchStateModule, ArtworkModule],
+  imports: [
+    StreamerModule,
+    VideoFilesModule,
+    WatchStateModule,
+    ArtworkModule,
+    SubtitlesModule,
+  ],
   controllers: [AllFilesController],
   providers: [AllFilesService, KodiApiResponseFactory],
   exports: [AllFilesService],

@@ -17,6 +17,7 @@ import { FileEntityTransmissionExpander } from './Expander/file-entity-transmiss
 import { TorrentSeedClientModule } from '../../Torrent/SeedClient/torrent-seed-client.module';
 import { TitleRulesModule } from '../TitleRules/title-rules.module';
 import { ArtworkModule } from '../../Artwork/artwork.module';
+import { SubtitlesModule } from '../../Subtitles/subtitles.module';
 
 const fileEntityExpanders: Provider<any>[] = [
   FileEntityExpander,
@@ -45,6 +46,7 @@ const fileEntityExpanders: Provider<any>[] = [
     TorrentSeedClientModule,
     TitleRulesModule,
     ArtworkModule,
+    SubtitlesModule,
   ],
   controllers: [],
   providers: [

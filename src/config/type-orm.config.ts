@@ -6,6 +6,7 @@ import { FileEntity } from '../Shared/Entity/file.entity';
 import { TorrentEntity } from '../Shared/Entity/torrent.entity';
 import { WatchStateEntity } from '../Shared/Entity/watch-state.entity';
 import { ArtworkEntity } from '../Shared/Entity/artwork.entity';
+import { SubtitleEntity } from '../Shared/Entity/subtitle.entity';
 import { join } from 'path';
 
 export class TypeOrmConfig {
@@ -22,6 +23,7 @@ export class TypeOrmConfig {
       TorrentEntity,
       WatchStateEntity,
       ArtworkEntity,
+      SubtitleEntity,
     ];
   }
   type: 'sqlite';

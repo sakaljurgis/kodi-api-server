@@ -27,6 +27,8 @@ import { getRecentAdditions, RecentAddition } from './recent-additions';
 import { ArtworkService } from '../../Artwork/artwork.service';
 import { Art, ArtworkIndex } from '../../Artwork/artwork-index';
 import { UpNextDto, UpNextEpisode } from './up-next.dto';
+import { SubtitlesDto } from './subtitles.dto';
+import { SubtitlesService } from '../../Subtitles/subtitles.service';
 import {
   ChapterMarkers,
   getChapterMarkers,
@@ -39,6 +41,8 @@ const RECENTLY_ADDED_LIMIT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** server-relative path that streams a file, + its id */
 const PLAY_PATH = '/api?path=all/play/';
+/** + `<subtitle id>/<name for Kodi>` */
+const SUBTITLE_PATH = '/api/all/subtitle/';
 /**
  * Share of the playback from which players offer the next episode ("Up
  * next") when its chapters don't mark the end credits; the share that counts
@@ -54,6 +58,7 @@ export class AllFilesService {
     private readonly videoFilesFacade: VideoFilesFacade,
     private readonly watchStateService: WatchStateService,
     private readonly artworkService: ArtworkService,
+    private readonly subtitlesService: SubtitlesService,
   ) {}
 
   getMenu(): ApiResponse {
@@ -608,6 +613,55 @@ export class AllFilesService {
       next: next ? describe(next) : null,
       popupAt,
     };
+  }
+
+  /** the subtitles to offer with a file (its own, then other releases') */
+  async getSubtitles(fileId: string): Promise<SubtitlesDto> {
+    const id = parseInt(fileId);
+    const subtitles = isNaN(id)
+      ? null
+      : await this.subtitlesService.forFile(id);
+    if (subtitles === null) {
+      throw new NotFoundException(`id #${fileId} not found`);
+    }
+
+    return {
+      fileId: id,
+      subtitles: subtitles.map((subtitle) => {
+        const url = `${SUBTITLE_PATH}${subtitle.id}/${subtitle.fileName}`;
+        return {
+          id: subtitle.id,
+          url,
+          ...(subtitle.format === 'vobsub'
+            ? { subUrl: url.replace(/\.idx$/, '.sub') }
+            : {}),
+          format: subtitle.format,
+          language: subtitle.language,
+          kind: subtitle.kind,
+          label: subtitle.label,
+          otherRelease: subtitle.otherRelease,
+        };
+      }),
+    };
+  }
+
+  async sendSubtitle(
+    id: string,
+    name: string,
+    response: Response,
+  ): Promise<void> {
+    const subtitleId = parseInt(id);
+    const content = isNaN(subtitleId)
+      ? null
+      : await this.subtitlesService.getContent(subtitleId, name);
+    if (content === null) {
+      throw new NotFoundException(`subtitle #${id} not found`);
+    }
+
+    response
+      .status(200)
+      .set({ 'Content-Type': content.contentType, 'Cache-Control': 'no-cache' })
+      .send(content.body);
   }
 
   getHRFileSize(size: number) {

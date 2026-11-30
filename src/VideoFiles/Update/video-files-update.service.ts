@@ -10,6 +10,8 @@ import { FileEntityTitleInfoExpander } from './Expander/file-entity-title-info.e
 import { getReleaseFolder, isSample } from '../../Shared/Util/file-order';
 import { ArtworkService } from '../../Artwork/artwork.service';
 import { probeMedia } from './media-probe';
+import { SubtitlesService } from '../../Subtitles/subtitles.service';
+import { isSubtitlePath } from '../../Subtitles/subtitle-files';
 
 /** ffprobes running at once while reading chapters */
 const CHAPTER_READERS = 3;
@@ -35,6 +37,7 @@ export class VideoFilesUpdateService {
     private readonly expander: FileEntityExpander,
     private readonly titleInfoExpander: FileEntityTitleInfoExpander,
     private readonly artworkService: ArtworkService,
+    private readonly subtitlesService: SubtitlesService,
   ) {}
 
   /** scans and title re-parses run one at a time */
@@ -137,8 +140,14 @@ export class VideoFilesUpdateService {
     const [scannedFiles, filesToRelativePaths] =
       await this.scanner.scanFsForVideoFiles();
     // ignored files count as not there, in both kinds of scan
-    const filesInFs = scannedFiles.filter(
+    const found = scannedFiles.filter(
       (filePath) => !this.isPathToIgnore(filePath),
+    );
+    const filesInFs = found.filter((filePath) => !isSubtitlePath(filePath));
+    const subtitlesInFs = Object.fromEntries(
+      found
+        .filter((filePath) => isSubtitlePath(filePath))
+        .map((filePath) => [filePath, filesToRelativePaths[filePath]]),
     );
 
     await this.repository.markRemovedFilesAsDeleted(filesInFs);
@@ -179,6 +188,10 @@ export class VideoFilesUpdateService {
     await this.attachSamplesToReleases(entitiesToSave);
     await this.repository.saveFiles(entitiesToSave);
     this.artworkService.fetchMissing();
+    // after the videos: subtitles are matched to the ones saved now
+    await this.subtitlesService
+      .sync(subtitlesInFs, refresh)
+      .catch((e) => console.log('subtitle scan failed', e));
     console.log(
       `file scan and update complete - ${refresh ? 'full update' : 'only new'}`,
     );
@@ -287,6 +300,10 @@ export class VideoFilesUpdateService {
         ),
       );
       this.artworkService.fetchMissing();
+      // subtitles matched by episode follow the parsed episodes
+      await this.subtitlesService
+        .rematch()
+        .catch((e) => console.log('matching subtitles failed', e));
 
       return changed.size;
     });

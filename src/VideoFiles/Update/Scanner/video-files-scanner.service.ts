@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { configService } from '../../../config/config.service';
 import { VideoFilesConfig } from '../../../config/video-files.config';
 import { spawn } from 'child_process';
+import { SUBTITLE_EXTENSIONS } from '../../../Subtitles/subtitle-files';
 
 @Injectable()
 export class VideoFilesScannerService {
@@ -11,6 +12,7 @@ export class VideoFilesScannerService {
     this.config = configService.getVideoFilesConfig();
   }
 
+  /** video and subtitle files in the media folders (see isSubtitlePath) */
   public async scanFsForVideoFiles(): Promise<
     [paths: string[], pathToRelPath: Record<string, string>]
   > {
@@ -35,9 +37,15 @@ export class VideoFilesScannerService {
         path += '/';
       }
 
-      const findOptions = [path, '-name'].concat(
-        ('*' + this.config.getVideoFilesExt().join(' -o -name *')).split(' '),
-      );
+      // videos as before (lower case only), subtitles in any case
+      const findOptions = [
+        path,
+        ...this.config
+          .getVideoFilesExt()
+          .map((ext) => ['-name', '*' + ext])
+          .concat(SUBTITLE_EXTENSIONS.map((ext) => ['-iname', '*' + ext]))
+          .flatMap((test, i) => (i ? ['-o', ...test] : test)),
+      ];
 
       const objCommand = spawn('find', findOptions);
 
