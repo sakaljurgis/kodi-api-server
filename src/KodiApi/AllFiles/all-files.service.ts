@@ -224,6 +224,7 @@ export class AllFilesService {
    * Movies and shows that got files, newest first, one entry per title for
    * what was added to it last: a new movie or show opens the title, new
    * episodes or a new season open the season, several seasons the show.
+   * Watched films and seasons are left out.
    */
   async getRecentlyAdded(): Promise<ApiResponse> {
     const [files, states, art] = await Promise.all([
@@ -234,7 +235,12 @@ export class AllFilesService {
     const apiResponse = this.koiApiResponseFactory.createApiResponse();
     apiResponse.setTitle('Recently added').setNoSort();
 
-    for (const addition of getRecentAdditions(files, RECENTLY_ADDED_LIMIT)) {
+    const additions = getRecentAdditions(
+      files,
+      RECENTLY_ADDED_LIMIT,
+      (fileEntity) => !!states.get(fileEntity.id)?.watched,
+    );
+    for (const addition of additions) {
       const {
         label,
         path,

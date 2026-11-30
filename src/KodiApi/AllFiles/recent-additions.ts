@@ -2,6 +2,7 @@ import { FileEntity } from '../../Shared/Entity/file.entity';
 import { TitleEntity } from '../../Shared/Entity/title.entity';
 import { TitleTypeEnum } from '../../Shared/Enum/title-type.enum';
 import { getEpisodeKey, isSample } from '../../Shared/Util/file-order';
+import { getMovieQuery } from '../../Artwork/artwork-query';
 
 /** files of a title found further apart than this were added separately */
 const BATCH_GAP_MS = 12 * 60 * 60 * 1000;
@@ -30,11 +31,13 @@ export interface RecentAddition {
  * One entry per title, newest first: what was added to it last. File ids
  * follow the order files were found, so they order the titles; files of a
  * title found within a few hours of each other (or, without dates, with ids
- * close together) were added together.
+ * close together) were added together. Additions already watched are left
+ * out (see isWatchedAddition), so older ones fill the list.
  */
 export function getRecentAdditions(
   liveFiles: FileEntity[],
   limit: number,
+  isWatched: (fileEntity: FileEntity) => boolean = () => false,
 ): RecentAddition[] {
   const byTitle = new Map<number, FileEntity[]>();
   const titles = new Map<number, TitleEntity>();
@@ -86,7 +89,7 @@ export function getRecentAdditions(
       ).size;
     }
 
-    additions.push({
+    const addition: RecentAddition = {
       title,
       titleFiles,
       added,
@@ -95,10 +98,62 @@ export function getRecentAdditions(
       newSeasons,
       newEpisodes,
       addedAt: added[0].addedAt ?? null,
-    });
+    };
+    if (!isWatchedAddition(addition, isWatched)) {
+      additions.push(addition);
+    }
   }
 
   return additions;
+}
+
+/**
+ * Movies: every film added was watched, in any of the title's files (a new
+ * release of a film already seen counts as watched; a franchise title's other
+ * films don't matter). Shows: every season added was watched to the end, all
+ * of its episodes, not only the added ones (any release of an episode counts;
+ * specials only when nothing else was added).
+ */
+export function isWatchedAddition(
+  addition: RecentAddition,
+  isWatched: (fileEntity: FileEntity) => boolean,
+): boolean {
+  const { title, titleFiles, added, seasons } = addition;
+  if (title.type === TitleTypeEnum.movie) {
+    const getFilm = (fileEntity: FileEntity) =>
+      getMovieQuery(fileEntity, title).key;
+    const films = new Set(added.map(getFilm));
+
+    return allWatched(
+      titleFiles.filter((fileEntity) => films.has(getFilm(fileEntity))),
+      getFilm,
+      isWatched,
+    );
+  }
+
+  const regularSeasons = seasons.filter((season) => season !== 0);
+  const checked = new Set(regularSeasons.length ? regularSeasons : seasons);
+
+  return allWatched(
+    titleFiles.filter((fileEntity) => checked.has(fileEntity.season)),
+    getEpisodeKey,
+    isWatched,
+  );
+}
+
+/** each group of [files] (by [getKey]) has a watched file */
+function allWatched(
+  files: FileEntity[],
+  getKey: (fileEntity: FileEntity) => string,
+  isWatched: (fileEntity: FileEntity) => boolean,
+): boolean {
+  const groups = new Map<string, boolean>();
+  for (const fileEntity of files) {
+    const key = getKey(fileEntity);
+    groups.set(key, groups.get(key) || isWatched(fileEntity));
+  }
+
+  return groups.size > 0 && [...groups.values()].every(Boolean);
 }
 
 /** [newer] and [older] are files of the same title, by id */
