@@ -53,7 +53,7 @@ export class StaticService {
       const fileDto = new FileDto(
         file,
         stats.size,
-        stats.birthtime,
+        stats.mtime, // birthtime is when it was copied to this disk
         stats.isDirectory(),
       );
 
