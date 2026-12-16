@@ -12,6 +12,8 @@ import { getMovieQuery, getTitleQuery } from '../Artwork/artwork-query';
 import { imageUrl } from '../Artwork/artwork-index';
 import { ArtworkEntity } from '../Shared/Entity/artwork.entity';
 import { TitleTypeEnum } from '../Shared/Enum/title-type.enum';
+import { JsonFileDataStorageService } from '../DataStorage/json-file-data-storage.service';
+import { checkTitles } from './title-checks';
 import {
   ChapterMarkers,
   getChapterMarkers,
@@ -19,6 +21,9 @@ import {
   parseChapters,
   toChapterRoles,
 } from '../Shared/Util/chapters';
+
+/** ids of the title checks marked as fine on the page (db/title-checks.json) */
+const FINE_CHECKS_KEY = 'title-checks';
 
 /** the /library page: titles, their files and the title rules */
 @Injectable()
@@ -31,6 +36,7 @@ export class LibraryService {
     private readonly titleRulesService: TitleRulesService,
     private readonly videoFilesFacade: VideoFilesFacade,
     private readonly artworkService: ArtworkService,
+    private readonly storage: JsonFileDataStorageService,
   ) {}
 
   /** titles that have files (not deleted), hidden ones too */
@@ -78,6 +84,9 @@ export class LibraryService {
     const artwork = new Map(
       (await this.artworkService.getAll()).map((row) => [row.key, row]),
     );
+    const rules = await this.titleRulesService.getRules();
+    const checks = checkTitles(titles, titleFiles, artwork, rules);
+    const fine = new Set(await this.getFineChecks());
 
     return {
       titles: titles.map((title) => {
@@ -87,7 +96,14 @@ export class LibraryService {
             fileArtwork.get(file.id),
           ),
         ];
-        return { ...title, artwork: [...new Set(keys.filter(Boolean))] };
+        return {
+          ...title,
+          artwork: [...new Set(keys.filter(Boolean))],
+          // why it was probably parsed wrong (fine: looked at, it's right)
+          checks: checks
+            .get(title.id)
+            ?.map((check) => ({ ...check, fine: fine.has(check.id) })),
+        };
       }),
       files: files.map((file) => {
         const chapters = parseChapters(file.chapters);
@@ -108,7 +124,7 @@ export class LibraryService {
           roles: roles ?? undefined,
         };
       }),
-      rules: await this.titleRulesService.getRules(),
+      rules,
       artwork: Object.fromEntries(
         [...artwork].map(([key, row]) => [key, this.describeArtwork(row)]),
       ),
@@ -134,6 +150,21 @@ export class LibraryService {
       manual: row.manual,
       fetchedAt: row.fetchedAt,
     };
+  }
+
+  /** a title check was looked at: nothing wrong (or not fine after all) */
+  async setCheckFine(id: unknown, fine: unknown) {
+    if (typeof id !== 'string' || !id || typeof fine !== 'boolean') {
+      throw new BadRequestException("a check's id and fine (boolean)");
+    }
+    const others = (await this.getFineChecks()).filter((other) => other !== id);
+    await this.storage.set(FINE_CHECKS_KEY, fine ? [...others, id] : others);
+
+    return {};
+  }
+
+  private getFineChecks(): Promise<string[]> {
+    return this.storage.get<string[]>(FINE_CHECKS_KEY, []);
   }
 
   /** a TMDB id or link, or null for no artwork */

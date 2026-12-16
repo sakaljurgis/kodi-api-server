@@ -10,6 +10,7 @@ import {
 } from './library.controller';
 import { LibraryService } from './library.service';
 import { ArtworkModule } from '../Artwork/artwork.module';
+import { DataStorageModule } from '../DataStorage/data-storage.module';
 
 /** /library: fix titles (rename, movie/show, merge, per folder) with title rules */
 @Module({
@@ -18,6 +19,7 @@ import { ArtworkModule } from '../Artwork/artwork.module';
     TitleRulesModule,
     VideoFilesModule,
     ArtworkModule,
+    DataStorageModule,
   ],
   controllers: [LibraryController, AliasesRedirectController],
   providers: [LibraryService],

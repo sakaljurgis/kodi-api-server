@@ -48,6 +48,7 @@
     .row .name { flex: 1; overflow-wrap: anywhere; }
     .row .n { color: var(--muted); font-size: 12px; }
     .hit { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .hit.warn { color: var(--movie); }
     .badge { font-size: 11px; padding: 1px 6px; border-radius: 10px; font-weight: 600; }
     .badge.movie { color: var(--movie); background: var(--movie-bg); }
     .badge.show { color: var(--show); background: var(--show-bg); }
@@ -57,6 +58,9 @@
     .actions { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; margin: 16px 0; }
     .actions > div { display: flex; gap: 8px; flex-wrap: wrap; }
     .actions input { flex: 1 1 200px; }
+    .check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; margin-top: 8px; border-radius: 8px; background: var(--movie-bg); }
+    .check .what { flex: 1 1 220px; overflow-wrap: anywhere; }
+    .check.fine { background: var(--hover); color: var(--muted); }
     h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 8px; }
     .rule { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
     .rule .what { flex: 1; overflow-wrap: anywhere; }
@@ -152,6 +156,7 @@
           <option value="movie">Movies</option>
           <option value="show">Shows</option>
           <option value="hidden">With hidden files</option>
+          <option value="suspicious" id="suspicious-option">Suspicious titles</option>
           <option value="noart">Without artwork</option>
           <option value="nocredits">Shows: chapters, no credits mark</option>
         </select>
@@ -285,6 +290,7 @@
     }
     $('title-options').replaceChildren(...state.titles.map((t) => h('option', { value: optionValue(t) })));
     $('tab-rules').textContent = 'Rules (' + state.rules.length + ')';
+    $('suspicious-option').textContent = 'Suspicious titles (' + state.titles.filter((t) => openChecks(t).length).length + ')';
     render();
   }
 
@@ -310,6 +316,7 @@
     for (const t of state.titles) {
       const files = state.byTitle.get(t.id) || [];
       if (type === 'hidden' ? !files.some((f) => f.hidden)
+        : type === 'suspicious' ? !openChecks(t).length
         : type === 'noart' ? !t.artwork.some((key) => !state.artwork[key]?.tmdbId)
         : type === 'nocredits' ? t.type !== 'show' || !files.some(lacksCredits)
         : type && t.type !== type) continue;
@@ -330,8 +337,12 @@
     },
       h('div', { class: 'top' }, thumb(t), h('span', { class: 'name' }, t.title), badge(t.type), hiddenTag(files), h('span', { class: 'n' }, files.length)),
       hit && h('div', { class: 'hit' }, hit),
+      type === 'suspicious' && openChecks(t).map((c) => h('div', { class: 'hit warn' }, c.text)),
     )));
   }
+
+  /** why a title was probably parsed wrong, without what was marked as fine */
+  const openChecks = (t) => (t.checks || []).filter((c) => !c.fine);
 
   /** the title's poster, small */
   function thumb(t) {
@@ -364,6 +375,25 @@
     { fileId: files[0].id }, hidden ? 'Hidden' : 'Shown again');
 
   // ---- title detail ----
+
+  /** why this title looks wrong, with a button that fixes it */
+  function checkBox(t, check, titleRule, anchor) {
+    const other = state.titles.find((x) => x.id === check.other);
+    const rule = (extra) => () => mutate('POST', '/library/rules', titleRule(extra), anchor);
+    const setFine = (fine) => artworkAction('/library/checks', { id: check.id, fine }, fine ? 'Won\'t be listed for this again' : 'Listed again');
+    if (check.fine) {
+      return h('div', { class: 'check fine' },
+        h('span', { class: 'what' }, check.text + ' (marked as fine)'),
+        h('button', { onclick: () => setFine(false) }, 'Undo'));
+    }
+    return h('div', { class: 'check' },
+      h('span', { class: 'what' }, check.text),
+      check.rename && h('button', { onclick: rule({ title: check.rename }) }, 'Rename to “' + check.rename + '”'),
+      other && h('button', { onclick: () => { state.selected = other.id; renderList(); renderDetail(); } }, 'Open “' + other.title + '”'),
+      other && check.merge && h('button', { onclick: rule({ title: other.title, type: other.type }) }, 'Merge into “' + other.title + '”'),
+      check.type && h('button', { onclick: rule({ type: check.type }) }, 'Make it a ' + check.type),
+      h('button', { title: 'Nothing wrong: don\'t list it as suspicious for this again', onclick: () => setFine(true) }, 'It\'s fine'));
+  }
 
   function rulesFor(t, files) {
     return state.rules.filter((r) => {
@@ -419,6 +449,7 @@
         (files.some((f) => f.hidden) ? ' (' + files.filter((f) => f.hidden).length + ' hidden)' : '') +
         ' · ' + releases.size + (releases.size === 1 ? ' release' : ' releases') +
         (t.type === 'show' ? ' · ' + seasons.size + (seasons.size === 1 ? ' season' : ' seasons') : '')),
+      (t.checks || []).map((check) => checkBox(t, check, titleRule, anchor)),
       h('div', { class: 'actions' },
         h('label', {}, 'Rename'), h('div', {}, renameInput, h('button', { onclick: rename }, 'Rename')),
         h('label', {}, 'Type'), h('div', {}, h('button', {

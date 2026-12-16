@@ -47,6 +47,12 @@ export class LibraryController {
     return this.libraryService.setHidden(body?.fileIds, body?.hidden);
   }
 
+  /** `{id, fine}`: "It's fine" on one of a suspicious title's checks, or undone */
+  @Post('checks')
+  setCheckFine(@Body() body: { id: string; fine: boolean }) {
+    return this.libraryService.setCheckFine(body?.id, body?.fine);
+  }
+
   @Post('reparse')
   reparse() {
     return this.libraryService.reparse();
