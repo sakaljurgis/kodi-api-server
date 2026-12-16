@@ -692,6 +692,9 @@ export class AllFilesService {
   }
 
   getHRFileSize(size: number) {
+    if (!size) {
+      return '0 B';
+    }
     // convert to human readable format.
     const i: number = Math.floor(Math.log(size) / Math.log(1024));
     const iPow: number = Math.pow(1024, i);
