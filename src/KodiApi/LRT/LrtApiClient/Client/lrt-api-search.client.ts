@@ -7,6 +7,7 @@ import { SearchResponseItemDto } from '../Dto/search-response-item.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LrtCategory } from '../Entity/lrt-category.entity';
 import { Repository } from 'typeorm';
+import { inBackground } from '../../../../Shared/Util/in-background';
 
 @Injectable()
 export class LrtApiSearchClient {
@@ -83,7 +84,10 @@ export class LrtApiSearchClient {
     cat.categoryId = catId;
     cat.title = catTitle;
     cat.thumb = thumb;
-    this.lrtCategoriesRepository.save(cat).then();
+    inBackground(
+      'saving an LRT category',
+      this.lrtCategoriesRepository.save(cat),
+    );
   }
 
   private async findCategoryIdInDb(

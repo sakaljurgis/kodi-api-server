@@ -12,6 +12,7 @@ import NotificationResponse from '../KodiApi/Dto/notification-response.dto';
 import { Stats } from 'fs';
 import { stat, unlink } from 'fs/promises';
 import { ChapterRoles } from '../Shared/Util/chapters';
+import { inBackground } from '../Shared/Util/in-background';
 
 @Injectable()
 export class VideoFilesFacade {
@@ -104,7 +105,10 @@ export class VideoFilesFacade {
    * Once all hooks are working correctly, this one shouldn't be needed anymore
    */
   updateFsVideoFiles(refresh = false): void {
-    this.videoFilesUpdateService.updateFsVideoFiles(refresh).then();
+    inBackground(
+      'file scan',
+      this.videoFilesUpdateService.updateFsVideoFiles(refresh),
+    );
   }
 
   /** title and season of every file again; how many files changed */

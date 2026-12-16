@@ -7,6 +7,7 @@ import { SearchResponseItemDto } from '../Dto/search-response-item.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LrtCategory } from '../Entity/lrt-category.entity';
 import { IsNull, Not, Repository } from 'typeorm';
+import { inBackground } from '../../../../Shared/Util/in-background';
 
 @Injectable()
 export class LrtApiCategoryClient {
@@ -44,13 +45,16 @@ export class LrtApiCategoryClient {
     }
 
     //update last access
-    this.lrtCategoriesRepository
-      .update({ categoryId: catId }, { lastAccess: Date.now() })
-      .then((r) => {
-        if (r.affected === 0) {
-          //todo - search-update category info
-        }
-      });
+    inBackground(
+      'updating an LRT category',
+      this.lrtCategoriesRepository
+        .update({ categoryId: catId }, { lastAccess: Date.now() })
+        .then((r) => {
+          if (r.affected === 0) {
+            //todo - search-update category info
+          }
+        }),
+    );
 
     return responseDto;
   }

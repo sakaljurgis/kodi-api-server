@@ -10,6 +10,7 @@ import { AllFilesService } from '../AllFiles/all-files.service';
 import NotificationResponse from '../Dto/notification-response.dto';
 import { TorrentEntity } from '../../Shared/Entity/torrent.entity';
 import { TorrentSeedClient } from '../../Torrent/SeedClient/torrent-seed.client';
+import { inBackground } from '../../Shared/Util/in-background';
 
 @Injectable()
 export class TorrentService {
@@ -84,7 +85,10 @@ export class TorrentService {
     query: string,
     provider: string,
   ): Promise<ApiResponse | NotificationResponse> {
-    this.recentSearchesService.addRecentSearch('torr', query).then(/*ignore*/);
+    inBackground(
+      'adding a recent search',
+      this.recentSearchesService.addRecentSearch('torr', query),
+    );
     const searchResults: TorrentSearchClientResponse | false =
       await this.torrSearchClient.search(query, provider).catch(() => false);
 

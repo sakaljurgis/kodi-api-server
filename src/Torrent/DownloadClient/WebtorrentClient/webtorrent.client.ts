@@ -11,6 +11,7 @@ import { StreamProviderEnum } from '../../../Shared/Enum/stream-provider.enum';
 import { VideoFilesFacade } from '../../../VideoFiles/video-files.facade';
 import { TorrentSeedClient } from '../../SeedClient/torrent-seed.client';
 import process, { exec } from 'child_process';
+import { inBackground } from '../../../Shared/Util/in-background';
 
 @Injectable()
 export class WebtorrentClient {
@@ -64,15 +65,21 @@ export class WebtorrentClient {
   }
 
   resumeNotStopped(): void {
-    this.torrentRepository
-      .find({
-        where: { stopped: false },
-      })
-      .then((torrentEntities) => {
-        for (const torrentEntity of torrentEntities) {
-          this.addTorrent(torrentEntity.magnet).then();
-        }
-      });
+    inBackground(
+      'resuming torrents',
+      this.torrentRepository
+        .find({
+          where: { stopped: false },
+        })
+        .then((torrentEntities) => {
+          for (const torrentEntity of torrentEntities) {
+            inBackground(
+              `resuming torrent #${torrentEntity.id}`,
+              this.addTorrent(torrentEntity.magnet),
+            );
+          }
+        }),
+    );
   }
 
   async addTorrent(magnet: string): Promise<FileEntity[]> {
@@ -227,7 +234,10 @@ export class WebtorrentClient {
         for (const file of torrentEntity.files) {
           filePaths.push(file.path);
         }
-        this.videoFilesFacade.updateEntitiesByPath(filePaths).then();
+        inBackground(
+          'updating downloaded files',
+          this.videoFilesFacade.updateEntitiesByPath(filePaths),
+        );
         torrent.destroy();
 
         return torrentEntity;
@@ -309,7 +319,10 @@ export class WebtorrentClient {
           return reject(e);
         }
         torrentEntity.stopped = true;
-        this.torrentRepository.save(torrentEntity);
+        inBackground(
+          'saving a stopped torrent',
+          this.torrentRepository.save(torrentEntity),
+        );
 
         return resolve();
       });

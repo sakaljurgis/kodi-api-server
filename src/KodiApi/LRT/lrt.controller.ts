@@ -3,6 +3,7 @@ import { Request } from 'express';
 import { LrtService } from './lrt.service';
 import ApiResponse from '../Dto/api-response.dto';
 import { RecentSearchesService } from '../RecentSearches/recent-searches.service';
+import { inBackground } from '../../Shared/Util/in-background';
 
 @Controller('api/lrt')
 export class LrtController {
@@ -18,7 +19,10 @@ export class LrtController {
 
   @Get('search')
   getSearch(@Query('search') search: string): Promise<ApiResponse> {
-    this.recentSearchesService.addRecentSearch('lrt', search).then();
+    inBackground(
+      'adding a recent search',
+      this.recentSearchesService.addRecentSearch('lrt', search),
+    );
     return this.lrtService.searchCategories(search);
   }
 

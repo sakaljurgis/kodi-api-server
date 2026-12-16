@@ -5,6 +5,7 @@ import { KodiApiResponseFactory } from '../kodi-api-response.factory';
 import { join } from 'path';
 import { readFile, writeFile } from 'fs/promises';
 import { RecentSearchesConfig } from '../../config/recent-searches.config';
+import { inBackground } from '../../Shared/Util/in-background';
 
 @Injectable()
 export class RecentSearchesService {
@@ -45,7 +46,7 @@ export class RecentSearchesService {
       data.slice(0, this.config.getRecentSearchesLimit()),
     );
     const filePath = this.getFilePath(module);
-    writeFile(filePath, rawData).then();
+    inBackground('saving recent searches', writeFile(filePath, rawData));
   }
 
   private async getRecentSearchesData(module: string): Promise<Array<string>> {
