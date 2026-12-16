@@ -2,7 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { configService } from '../../../config/config.service';
 import { VideoFilesConfig } from '../../../config/video-files.config';
 import { spawn } from 'child_process';
+import { readdir } from 'fs/promises';
 import { SUBTITLE_EXTENSIONS } from '../../../Subtitles/subtitle-files';
+
+export interface ScanResult {
+  paths: string[];
+  /** needed for title/season parsing */
+  pathToRelPath: Record<string, string>;
+  /**
+   * media folders (with a trailing slash) that couldn't be read, or not all
+   * of it: a file not found there isn't necessarily gone
+   */
+  unreadFolders: string[];
+}
 
 @Injectable()
 export class VideoFilesScannerService {
@@ -13,33 +25,54 @@ export class VideoFilesScannerService {
   }
 
   /** video and subtitle files in the media folders (see isSubtitlePath) */
-  public async scanFsForVideoFiles(): Promise<
-    [paths: string[], pathToRelPath: Record<string, string>]
-  > {
-    let filesInFs = [];
-    let pathToRelPath = {}; //needed for title/season parsing
+  public async scanFsForVideoFiles(): Promise<ScanResult> {
+    const result: ScanResult = {
+      paths: [],
+      pathToRelPath: {},
+      unreadFolders: [],
+    };
     for (const videoFilesFolder of this.config.getVideoFilesFolders()) {
-      const [paths, relPaths] = await this.scanFolderForVideoFiles(
-        videoFilesFolder,
-      ).catch(() => [[], {}]);
-      filesInFs = filesInFs.concat(paths);
-      pathToRelPath = Object.assign(pathToRelPath, relPaths);
+      const folder = videoFilesFolder.endsWith('/')
+        ? videoFilesFolder
+        : videoFilesFolder + '/';
+      const { paths, problem } = await this.scanFolder(folder);
+      for (const path of paths) {
+        result.paths.push(path);
+        result.pathToRelPath[path] = path.slice(folder.length);
+      }
+      if (problem) {
+        console.error(
+          `file scan: ${folder} not fully read, files not found there are kept: ${problem}`,
+        );
+        result.unreadFolders.push(folder);
+      }
     }
 
-    return [filesInFs, pathToRelPath];
+    return result;
   }
 
-  private scanFolderForVideoFiles(
-    path: string,
-  ): Promise<[paths: string[], pathToRelPath: Record<string, string>]> {
-    return new Promise((resolve, reject) => {
-      if (path.slice(-1) !== '/') {
-        path += '/';
-      }
+  /** what could be found, and why that may not be everything */
+  private async scanFolder(
+    folder: string,
+  ): Promise<{ paths: string[]; problem: string | null }> {
+    const { paths, problem } = await this.find(folder);
+    if (paths.length || problem) {
+      return { paths, problem };
+    }
 
+    // the mount point of a disk that isn't there is an empty folder
+    const entries = await readdir(folder).catch(() => []);
+
+    return { paths, problem: entries.length ? null : 'empty, not mounted?' };
+  }
+
+  private find(
+    folder: string,
+  ): Promise<{ paths: string[]; problem: string | null }> {
+    return new Promise((resolve) => {
       // videos as before (lower case only), subtitles in any case
       const findOptions = [
-        path,
+        folder,
         ...this.config
           .getVideoFilesExt()
           .map((ext) => ['-name', '*' + ext])
@@ -49,28 +82,29 @@ export class VideoFilesScannerService {
 
       const objCommand = spawn('find', findOptions);
 
-      let strList = '';
+      let output = '';
+      let errors = '';
 
-      objCommand.stdout.on('data', (data) => {
-        strList = strList + data;
+      // (decoded by the stream: a letter can be split between two chunks)
+      objCommand.stdout.setEncoding('utf8').on('data', (data) => {
+        output += data;
       });
 
-      objCommand.stderr.on('data', (data) => {
-        reject(`stderr: ${data}`);
+      objCommand.stderr.setEncoding('utf8').on('data', (data) => {
+        errors += data;
+      });
+
+      objCommand.on('error', (error) => {
+        resolve({ paths: [], problem: error.message });
       });
 
       objCommand.on('close', (code) => {
-        if (code !== 0) {
-          reject(`rejected ${code}`);
-          return;
-        }
-        const arrList = strList.split('\n').filter((item) => item);
-        const objList = {};
-        for (const filePath of arrList) {
-          objList[filePath] = filePath.replace(path, '');
-        }
-
-        resolve([arrList, objList]);
+        resolve({
+          paths: output.split('\n').filter((item) => item),
+          problem:
+            errors.trim().slice(0, 500) ||
+            (code ? `find exited ${code}` : null),
+        });
       });
     });
   }

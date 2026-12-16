@@ -71,11 +71,13 @@ export class SubtitlesService {
   /**
    * After a scan: the subtitle files it found (absolute → relative paths).
    * New and changed (size) ones are read, all of them on a full scan, gone
-   * ones marked deleted; then every one is matched again.
+   * ones marked deleted (not in folders that weren't fully read); then every
+   * one is matched again.
    */
   async sync(
     relativePaths: Record<string, string>,
     refresh: boolean,
+    unreadFolders: string[],
   ): Promise<void> {
     const found = toSubtitleFiles(Object.keys(relativePaths));
     const rows = await this.subtitles.find();
@@ -83,7 +85,10 @@ export class SubtitlesService {
     const present = new Set(found.map((file) => file.path));
 
     const changed = rows.filter(
-      (row) => !row.deleted && !present.has(row.path),
+      (row) =>
+        !row.deleted &&
+        !present.has(row.path) &&
+        !unreadFolders.some((folder) => row.path.startsWith(folder)),
     );
     changed.forEach((row) => (row.deleted = true));
 

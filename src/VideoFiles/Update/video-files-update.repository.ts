@@ -15,8 +15,12 @@ export class VideoFilesUpdateRepository {
     private readonly titleRepository: Repository<TitleEntity>,
   ) {}
 
-  markRemovedFilesAsDeleted(filePaths: string[]): Promise<UpdateResult> {
-    return this.fileRepository
+  /** every file not in filePaths, except in folders that weren't fully read */
+  markRemovedFilesAsDeleted(
+    filePaths: string[],
+    unreadFolders: string[],
+  ): Promise<UpdateResult> {
+    const query = this.fileRepository
       .createQueryBuilder()
       .update('files')
       .set({ deleted: true })
@@ -24,8 +28,14 @@ export class VideoFilesUpdateRepository {
         path: Not(In(filePaths)),
         deleted: false,
         streamProvider: StreamProviderEnum.fs,
-      })
-      .execute();
+      });
+    unreadFolders.forEach((folder, i) =>
+      query.andWhere(`substr("path", 1, length(:folder${i})) != :folder${i}`, {
+        [`folder${i}`]: folder,
+      }),
+    );
+
+    return query.execute();
   }
 
   getMatchingPaths(filePaths: string[]): Promise<string[]> {

@@ -137,8 +137,11 @@ export class VideoFilesUpdateService {
     console.log(
       `file scan and update started - ${refresh ? 'full update' : 'only new'}`,
     );
-    const [scannedFiles, filesToRelativePaths] =
-      await this.scanner.scanFsForVideoFiles();
+    const {
+      paths: scannedFiles,
+      pathToRelPath: filesToRelativePaths,
+      unreadFolders,
+    } = await this.scanner.scanFsForVideoFiles();
     // ignored files count as not there, in both kinds of scan
     const found = scannedFiles.filter(
       (filePath) => !this.isPathToIgnore(filePath),
@@ -150,7 +153,7 @@ export class VideoFilesUpdateService {
         .map((filePath) => [filePath, filesToRelativePaths[filePath]]),
     );
 
-    await this.repository.markRemovedFilesAsDeleted(filesInFs);
+    await this.repository.markRemovedFilesAsDeleted(filesInFs, unreadFolders);
 
     let filesToAddToDb: string[] = filesInFs;
 
@@ -190,7 +193,7 @@ export class VideoFilesUpdateService {
     this.artworkService.fetchMissing();
     // after the videos: subtitles are matched to the ones saved now
     await this.subtitlesService
-      .sync(subtitlesInFs, refresh)
+      .sync(subtitlesInFs, refresh, unreadFolders)
       .catch((e) => console.log('subtitle scan failed', e));
     console.log(
       `file scan and update complete - ${refresh ? 'full update' : 'only new'}`,
