@@ -10,9 +10,7 @@ import { StreamProviderEnum } from '../../../Shared/Enum/stream-provider.enum';
 import { VideoFilesFacade } from '../../../VideoFiles/video-files.facade';
 
 @Injectable()
-export class FsReadStreamCreatableProvider
-  implements ReadStreamCreatableProviderInterface
-{
+export class FsReadStreamCreatableProvider implements ReadStreamCreatableProviderInterface {
   constructor(
     private readonly mimeService: MimeService,
     private readonly videoFilesService: VideoFilesFacade,

@@ -231,10 +231,10 @@ function kindByName(title: string): MarkerKind | null {
   return NAMES.credits.test(name)
     ? 'credits'
     : NAMES.intro.test(name)
-    ? 'intro'
-    : NAMES.recap.test(name)
-    ? 'recap'
-    : null;
+      ? 'intro'
+      : NAMES.recap.test(name)
+        ? 'recap'
+        : null;
 }
 
 function roundTime(seconds: number): number {

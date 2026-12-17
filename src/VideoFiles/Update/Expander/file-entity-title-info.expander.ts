@@ -10,9 +10,7 @@ import { TitleRulesService } from '../../TitleRules/title-rules.service';
  * `info`/`infos` keep what the parser found.
  */
 @Injectable()
-export class FileEntityTitleInfoExpander
-  implements FileEntityExpanderInterface
-{
+export class FileEntityTitleInfoExpander implements FileEntityExpanderInterface {
   constructor(
     private readonly repository: VideoFilesUpdateRepository,
     private readonly titleRulesService: TitleRulesService,

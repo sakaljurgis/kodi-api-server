@@ -29,7 +29,7 @@ export function getArtworkKey(
   year: number | null,
 ): string {
   return `${type}|${normalizeTitle(query)}|${
-    type === TitleTypeEnum.movie ? year ?? '' : ''
+    type === TitleTypeEnum.movie ? (year ?? '') : ''
   }`;
 }
 

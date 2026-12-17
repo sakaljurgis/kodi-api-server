@@ -15,9 +15,8 @@ export class ResponseHeadersService {
     responseHeaders['Content-Length'] = length;
 
     if (requestRange) {
-      responseHeaders[
-        'Content-Range'
-      ] = `bytes ${requestRange.start}-${requestRange.end}/${length}`;
+      responseHeaders['Content-Range'] =
+        `bytes ${requestRange.start}-${requestRange.end}/${length}`;
 
       responseHeaders['Content-Length'] =
         requestRange.end - requestRange.start + 1;

@@ -141,8 +141,8 @@ function checkTwins(
         text: !sameType
           ? `Same name as the ${other.title.type} ${name}`
           : sameName
-          ? `Same name as ${name}`
-          : `Same on TMDB as ${name}: ${describe(sameMatch)}`,
+            ? `Same name as ${name}`
+            : `Same on TMDB as ${name}: ${describe(sameMatch)}`,
         other: other.title.id,
         // not a whole franchise into one of its films
         merge: sameType && item.artwork.length <= 1,

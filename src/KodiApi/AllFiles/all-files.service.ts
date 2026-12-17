@@ -116,9 +116,8 @@ export class AllFilesService {
       this.watchStateService.getAll(),
       this.artworkService.getIndex(),
     ]);
-    const fileEntities = await this.watchStateService.getContinueWatching(
-      states,
-    );
+    const fileEntities =
+      await this.watchStateService.getContinueWatching(states);
     const apiResponse = this.koiApiResponseFactory.createApiResponse();
     apiResponse.setTitle('Continue watching').setNoSort();
 
@@ -300,8 +299,8 @@ export class AllFilesService {
           addition.isNewTitle
             ? 'New movie'
             : added.length === 1
-            ? 'New file: ' + added[0].fileName
-            : plural(added.length, 'new file'),
+              ? 'New file: ' + added[0].fileName
+              : plural(added.length, 'new file'),
         ],
       };
     }
@@ -324,12 +323,12 @@ export class AllFilesService {
       seasons.length === 1 && seasons[0] === 0
         ? plural(countEpisodes(added), 'new special')
         : newSeasons.length === seasons.length
-        ? seasons.length === 1
-          ? `New season · ${addedEpisodes}`
-          : `${seasons.length} new seasons · ${addedEpisodes}`
-        : newEpisodes
-        ? plural(newEpisodes, 'new episode')
-        : `New version · ${addedEpisodes}`;
+          ? seasons.length === 1
+            ? `New season · ${addedEpisodes}`
+            : `${seasons.length} new seasons · ${addedEpisodes}`
+          : newEpisodes
+            ? plural(newEpisodes, 'new episode')
+            : `New version · ${addedEpisodes}`;
 
     if (seasons.length === 1) {
       return {

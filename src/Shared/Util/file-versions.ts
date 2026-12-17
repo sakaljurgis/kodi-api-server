@@ -128,7 +128,7 @@ export function getReleaseLabel(releaseFolder: string, fileName = ''): string {
   const names = `${releaseFolder} ${fileName.replace(VIDEO_EXTENSION, '')}`;
   const first = (pattern: RegExp) => {
     const found = pattern.exec(names)?.[1];
-    return found ? CANONICAL[found.toLowerCase()] ?? found.toLowerCase() : '';
+    return found ? (CANONICAL[found.toLowerCase()] ?? found.toLowerCase()) : '';
   };
   const all = (pattern: RegExp) => {
     const found = new Set<string>();

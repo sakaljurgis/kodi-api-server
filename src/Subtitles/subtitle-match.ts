@@ -12,11 +12,7 @@ import { stripExtension } from './subtitle-files';
  * - movie: the release folder has one video (samples aside), so it's that one's
  */
 export type SubtitleMatch =
-  | 'name'
-  | 'subs-folder'
-  | 'video-folder'
-  | 'episode'
-  | 'movie';
+  'name' | 'subs-folder' | 'video-folder' | 'episode' | 'movie';
 
 export interface VideoToMatch {
   id: number;
@@ -90,7 +86,7 @@ function matchOne(
   const candidates = [
     ...(byFolder.get(parent) ?? []),
     ...(SUBS_FOLDER.test(posix.basename(parent))
-      ? byFolder.get(posix.dirname(parent)) ?? []
+      ? (byFolder.get(posix.dirname(parent)) ?? [])
       : []),
   ];
   const inVideoFolder = candidates.find(

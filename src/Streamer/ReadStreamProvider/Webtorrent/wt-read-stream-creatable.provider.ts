@@ -8,9 +8,7 @@ import { ReadStreamCreatable } from '../../Interface/read-stream-creatable.inter
 import { ReadStreamCreatableTorrentFile } from './read-stream-creatable-torrent-file.dto';
 
 @Injectable()
-export class WtReadStreamCreatableProvider
-  implements ReadStreamCreatableProviderInterface
-{
+export class WtReadStreamCreatableProvider implements ReadStreamCreatableProviderInterface {
   constructor(
     private readonly mimeService: MimeService,
     private readonly torrDlClient: TorrentDownloadClient,

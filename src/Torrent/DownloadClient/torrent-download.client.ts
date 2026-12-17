@@ -54,7 +54,7 @@ export class TorrentDownloadClient {
     return this.webtorrentClient.stopTorrent(torrentId);
   }
 
-  async resumeTorrent(torrentId: number): Promise<FileEntity[]>  {
+  async resumeTorrent(torrentId: number): Promise<FileEntity[]> {
     const torrentEntity = await this.torrentRepository.findOne({
       where: { id: torrentId },
     });

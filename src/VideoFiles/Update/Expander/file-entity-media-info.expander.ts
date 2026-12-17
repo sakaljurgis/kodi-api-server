@@ -6,9 +6,7 @@ import { probeMedia } from '../media-probe';
 
 /** duration and chapters (one ffprobe); files on disk only, unreadable ones stay as they were */
 @Injectable()
-export class FileEntityMediaInfoExpander
-  implements FileEntityExpanderInterface
-{
+export class FileEntityMediaInfoExpander implements FileEntityExpanderInterface {
   async expand(fileEntity: FileEntity): Promise<FileEntity> {
     if (fileEntity.streamProvider !== StreamProviderEnum.fs) {
       return fileEntity;

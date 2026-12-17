@@ -221,8 +221,8 @@ export function describeSubtitles(
       const kind: SubtitleKind = item.forced
         ? 'forced'
         : item.sdh
-        ? 'sdh'
-        : 'full';
+          ? 'sdh'
+          : 'full';
       const otherRelease = item.subtitle.otherRelease ?? null;
       return {
         id: item.subtitle.id,
@@ -259,7 +259,7 @@ function isSparse(subtitle: SubtitleToDescribe): boolean {
 
 function languageName(language: string | null): string {
   return language
-    ? LANGUAGE_NAMES.get(language) ?? language.toUpperCase()
+    ? (LANGUAGE_NAMES.get(language) ?? language.toUpperCase())
     : 'Unknown';
 }
 

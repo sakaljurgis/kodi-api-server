@@ -129,9 +129,8 @@ export class WebtorrentClient {
       torrent,
     );
 
-    const fileEntities = await this.videoFilesFacade.addVideoFiles(
-      partialFileEntities,
-    );
+    const fileEntities =
+      await this.videoFilesFacade.addVideoFiles(partialFileEntities);
 
     this.registerProgressSave(torrent);
     this.registerDone(torrent);

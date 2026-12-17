@@ -4,9 +4,7 @@ import { FileEntity } from '../../../Shared/Entity/file.entity';
 import { TorrentSeedClient } from '../../../Torrent/SeedClient/torrent-seed.client';
 
 @Injectable()
-export class FileEntityTransmissionExpander
-  implements FileEntityExpanderInterface
-{
+export class FileEntityTransmissionExpander implements FileEntityExpanderInterface {
   constructor(private readonly torrentSeedClient: TorrentSeedClient) {}
 
   async expand(fileEntity: FileEntity): Promise<FileEntity> {
