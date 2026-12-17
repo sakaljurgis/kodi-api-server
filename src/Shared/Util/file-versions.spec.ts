@@ -50,8 +50,7 @@ describe('splitVersions', () => {
     expect(names(others)).toEqual(['S.S01E01.2160p.mkv', 'S.S01E02.2160p.mkv']);
   });
 
-  // only the first one is: the others' labels are compared with its new one
-  it.failing('calls releases that look the same by their folders', () => {
+  it('calls releases that look the same by their folders', () => {
     const { versions } = splitVersions(
       makeFiles([
         'Show S01 1080p/S.S01E01.mkv',
@@ -92,10 +91,16 @@ describe('getReleaseLabel', () => {
     expect(getReleaseLabel(folder)).toBe(label);
   });
 
-  // "1080p · WEB-DL — DL"
-  it.failing("the DL of a WEB-DL at the end isn't a group", () => {
-    expect(getReleaseLabel('Show.S01.1080p.WEB-DL')).toBe('1080p · WEB-DL');
-  });
+  it.each([
+    ['Show.S01.1080p.WEB-DL', '1080p · WEB-DL'],
+    ['Show.S01.1080p.Blu-Ray', '1080p · BluRay'],
+    ['Show.S01.1080p.WEB-DL-GRP', '1080p · WEB-DL — GRP'],
+  ])(
+    "the hyphen of a source at the end isn't a group's: %s",
+    (folder, label) => {
+      expect(getReleaseLabel(folder)).toBe(label);
+    },
+  );
 
   it("takes what the folder doesn't say from the file name", () => {
     expect(getReleaseLabel('Show S01', 'Show.S01E01.1080p.x264-GRP.mkv')).toBe(

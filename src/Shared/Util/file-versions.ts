@@ -64,8 +64,9 @@ export function splitVersions(
   }
 
   // two releases that look the same are told apart by their folder names
+  const labels = versions.map((version) => version.label);
   for (const version of versions) {
-    if (versions.some((v) => v !== version && v.label === version.label)) {
+    if (labels.filter((label) => label === version.label).length > 1) {
       version.label = version.releaseFolder;
     }
   }
@@ -155,6 +156,9 @@ export function getReleaseLabel(releaseFolder: string, fileName = ''): string {
   return tags.join(' · ') + (group ? ' — ' + group : '');
 }
 
+// its hyphen doesn't start a group: "….WEB-DL", "….Blu-Ray"
+const SOURCE_AT_END = new RegExp(SOURCE.source + '$', 'i');
+
 /** "…x264-NTb" → NTb, "… (1080p BluRay x265 Silence)" → Silence */
 function getReleaseGroup(name: string): string | undefined {
   const base = name
@@ -171,6 +175,7 @@ function getReleaseGroup(name: string): string | undefined {
   if (
     !candidate ||
     isTag ||
+    SOURCE_AT_END.test(base) ||
     !/[a-z]/i.test(candidate) ||
     /^(s\d+|\d+bit)$/i.test(candidate)
   ) {
