@@ -72,6 +72,12 @@
     "tsconfig-paths": "4.1.0",
     "typescript": "^4.7.4"
   },
+  "overrides": {
+    "sqlite3": {
+      "node-gyp": "^13.2.0",
+      "tar": "^8.0.2"
+    }
+  },
   "jest": {
     "moduleFileExtensions": [
       "js",
