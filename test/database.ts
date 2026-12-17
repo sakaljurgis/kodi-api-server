@@ -8,11 +8,11 @@ import { TitleEntity } from '../src/Shared/Entity/title.entity';
 import { TorrentEntity } from '../src/Shared/Entity/torrent.entity';
 import { WatchStateEntity } from '../src/Shared/Entity/watch-state.entity';
 
-/** an empty db in memory, its schema made by the migrations as on the server */
-export function createDatabase(): Promise<DataSource> {
+/** an empty db (in memory, or a file), its schema made by the migrations as on the server */
+export function createDatabase(database = ':memory:'): Promise<DataSource> {
   return new DataSource({
     type: 'sqlite',
-    database: ':memory:',
+    database,
     entities: [
       LrtCategory,
       TitleEntity,
