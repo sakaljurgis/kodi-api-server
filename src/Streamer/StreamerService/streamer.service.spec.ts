@@ -104,6 +104,11 @@ describe('StreamerService, over HTTP', () => {
       ['bytes=9-9', '9', 'bytes 9-9/10'],
       // the last 3
       ['bytes=-3', '789', 'bytes 7-9/10'],
+      // up to the end of the file when they go past it (RFC 9110 14.1.2)
+      ['bytes=4-99', '456789', 'bytes 4-9/10'],
+      ['bytes=4-10', '456789', 'bytes 4-9/10'],
+      ['bytes=-10', '0123456789', 'bytes 0-9/10'],
+      ['bytes=-99', '0123456789', 'bytes 0-9/10'],
     ])('%s', async (header, body, range) => {
       expect(await getRange(header)).toMatchObject({
         status: 206,
@@ -113,23 +118,17 @@ describe('StreamerService, over HTTP', () => {
       });
     });
 
-    it('a range after the end: 416 with the size', async () => {
-      expect(await getRange('bytes=10-')).toMatchObject({
-        status: 416,
-        body: '',
-        range: 'bytes */10',
-      });
-      expect(file.streams).toHaveLength(0);
-    });
-
-    // RFC 9110 14.1.2: up to the end of the file, not 416
-    it.failing('a range that ends after the end', async () => {
-      expect(await getRange('bytes=4-99')).toMatchObject({
-        status: 206,
-        body: '456789',
-        range: 'bytes 4-9/10',
-      });
-    });
+    it.each(['bytes=10-', 'bytes=10-99', 'bytes=4-2', 'bytes=-0'])(
+      '%s has nothing of the file: 416 with the size',
+      async (header) => {
+        expect(await getRange(header)).toMatchObject({
+          status: 416,
+          body: '',
+          range: 'bytes */10',
+        });
+        expect(file.streams).toHaveLength(0);
+      },
+    );
 
     it('HEAD: the headers only, the file is not opened', async () => {
       const response = await request(server).head('/').expect(200);
@@ -187,10 +186,5 @@ describe('RequestRangeService', () => {
 
   it.each(['', 'bytes=-', 'seconds=1-2'])('"%s" is no range', (range) => {
     expect(rangeOf(range, 10)).toEqual({ start: 0, end: 9 });
-  });
-
-  // RFC 9110 14.1.2: the whole file; a negative start makes reading it throw
-  it.failing('the last 99 bytes of 10', () => {
-    expect(rangeOf('bytes=-99', 10)).toEqual({ start: 0, end: 9 });
   });
 });

@@ -23,11 +23,13 @@ export class RequestRangeService {
       return new RequestRangeBytes(start, fileSize - 1);
     }
 
+    // the last `end` bytes, the whole file if it's shorter than that
     if (isNaN(start) && !isNaN(end)) {
-      return new RequestRangeBytes(fileSize - end, fileSize - 1);
+      return new RequestRangeBytes(Math.max(fileSize - end, 0), fileSize - 1);
     }
 
-    return new RequestRangeBytes(start, end);
+    // an end after the file's end means up to the end (RFC 9110 14.1.2)
+    return new RequestRangeBytes(start, Math.min(end, fileSize - 1));
   }
 
   isRangeSatisfiable(requestRange: RequestRangeBytes, size: number): boolean {
