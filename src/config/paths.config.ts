@@ -33,6 +33,18 @@ export class PathsConfig {
     return join(this.getDataRoot(), 'db');
   }
 
+  public getDbPath(): string {
+    return join(
+      this.getDbFolderPath(),
+      this.configService.getEnv('DB_FILENAME'),
+    );
+  }
+
+  /** undefined = no backups */
+  public getBackupFolder(): string | undefined {
+    return this.configService.getEnv('BACKUP_FOLDER') || undefined;
+  }
+
   private getPath(relPath: string) {
     if (relPath[0] === '/') {
       //this is an absolute path

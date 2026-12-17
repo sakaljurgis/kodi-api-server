@@ -108,6 +108,8 @@ export class TestApp {
 function runMain(): Promise<INestApplication> {
   const create = NestFactory.create.bind(NestFactory);
   const log = jest.spyOn(console, 'log').mockImplementation();
+  // (no BACKUP_FOLDER)
+  const warn = jest.spyOn(console, 'warn').mockImplementation();
 
   return new Promise<INestApplication>((resolve, reject) => {
     jest
@@ -122,5 +124,8 @@ function runMain(): Promise<INestApplication> {
       });
 
     import('../src/main').catch(reject);
-  }).finally(() => log.mockRestore());
+  }).finally(() => {
+    log.mockRestore();
+    warn.mockRestore();
+  });
 }

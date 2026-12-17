@@ -12,6 +12,7 @@ import { TryModule } from './TryOutModule/try.module';
 import { configService } from './config/config.service';
 import { KodiApiInterfaceModule } from './KodiApiInterface/kodi-api-interface.module';
 import { LibraryModule } from './Library/library.module';
+import { BackupModule } from './Backup/backup.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { LibraryModule } from './Library/library.module';
     KodiApiInterfaceModule,
     /** all routes must be before static module to be reachable */
     StaticModule,
+    BackupModule,
     TypeOrmModule.forRoot(configService.getTypeOrmConfig()),
   ],
   controllers: [],

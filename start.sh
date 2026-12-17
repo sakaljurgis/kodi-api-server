@@ -7,6 +7,8 @@ if [ "$NODE_ENV" == "production" ]; then
       echo "Running build"
       npm run build
     fi
+    # a backup of the db first, if there are new ones (and a BACKUP_FOLDER)
+    node dist/src/Backup/before-migrations.js
     echo "Running migrations"
     # compiled dist, no ts-node (it type-checked the config and every entity again)
     npm run typeorm:run-migrations:prod

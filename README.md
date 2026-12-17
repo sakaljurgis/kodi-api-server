@@ -33,6 +33,24 @@ $ npm run typeorm:create-migration -name=CreateFilesTable
 $ npm run typeorm:run-migrations
 ```
 
+## Backups
+
+With `BACKUP_FOLDER` set (a folder on another disk, in docker a volume) the db folder is copied there every day, to a
+folder named by the date, unless nothing changed. Kept: the last 8 days, one for each of the last 8 weeks and the last 3
+made before a database migration (`…_before-migration`). To keep one for good, rename its folder.
+
+To restore one (it replaces what's in the db folder now):
+
+```bash
+# stop the app first, then
+$ rm -f <db folder>/*.sqlite-journal
+$ cp <backup folder>/2026-12-17/* <db folder>/
+# start the app
+```
+
+A `_before-migration` one is for the app's version before the update: the newer one runs the migration again when it
+starts.
+
 ## Test
 
 this app is not tested 😞

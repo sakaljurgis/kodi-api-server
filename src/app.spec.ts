@@ -1,12 +1,17 @@
+import { readdir } from 'fs/promises';
+import { join } from 'path';
 import { TestApp } from '../test/app';
 import { addFiles, makeFile, makeTitle } from '../test/entities';
+import { BackupService } from './Backup/backup.service';
 import { TorrentService } from './KodiApi/Torrent/torrent.service';
 import { TitleTypeEnum } from './Shared/Enum/title-type.enum';
 
 describe('the server', () => {
+  const backupFolder = join(process.env.DATA_ROOT, 'backups');
   let app: TestApp;
 
   beforeAll(async () => {
+    process.env.BACKUP_FOLDER = backupFolder;
     const show = makeTitle(1, 'Show');
     const film = makeTitle(2, 'Film', TitleTypeEnum.movie);
     app = await TestApp.start([
@@ -20,6 +25,14 @@ describe('the server', () => {
   afterAll(() => app.close());
 
   const labels = (body: any) => body.items.map((item) => item.label);
+
+  it('makes a backup when it starts', async () => {
+    await app.get(BackupService).backUp(); // (the one that's running)
+
+    const [name] = await readdir(backupFolder);
+    expect(name).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(await readdir(join(backupFolder, name))).toContain('test.sqlite');
+  });
 
   describe('menus', () => {
     it('/api', async () => {

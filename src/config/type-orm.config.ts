@@ -7,15 +7,11 @@ import { TorrentEntity } from '../Shared/Entity/torrent.entity';
 import { WatchStateEntity } from '../Shared/Entity/watch-state.entity';
 import { ArtworkEntity } from '../Shared/Entity/artwork.entity';
 import { SubtitleEntity } from '../Shared/Entity/subtitle.entity';
-import { join } from 'path';
 
 export class TypeOrmConfig {
   constructor(configService: ConfigService) {
     this.type = 'sqlite';
-    this.database = join(
-      configService.getPaths().getDbFolderPath(),
-      configService.getEnv('DB_FILENAME'),
-    );
+    this.database = configService.getPaths().getDbPath();
     this.entities = [
       LrtCategory,
       TitleEntity,
