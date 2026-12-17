@@ -34,7 +34,7 @@ export class LibraryController {
   /** saving or deleting a rule re-parses the titles right away */
   @Post('rules')
   saveRule(@Body() rule: Partial<TitleRule>) {
-    return this.libraryService.saveRule(rule);
+    return this.libraryService.saveRule(rule ?? {});
   }
 
   @Delete('rules/:id')

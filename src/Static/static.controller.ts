@@ -3,7 +3,7 @@ import { NextFunction, Request, Response } from 'express';
 import { StaticService } from './static.service';
 import IndexView from './View/index.view';
 
-@Controller('*')
+@Controller('{*path}')
 export class StaticController {
   constructor(private readonly staticService: StaticService) {}
   @Get()
@@ -12,12 +12,12 @@ export class StaticController {
     @Res() response: Response,
     @Next() next: NextFunction,
   ) {
-    const dirIndex = await this.staticService.provideDirIndex(request.url);
+    const dirIndex = await this.staticService.provideDirIndex(request.path);
     if (dirIndex === null) {
       return next();
     }
     const view = new IndexView();
 
-    return response.status(200).send(view.render(request.url, dirIndex));
+    return response.status(200).send(view.render(request.path, dirIndex));
   }
 }

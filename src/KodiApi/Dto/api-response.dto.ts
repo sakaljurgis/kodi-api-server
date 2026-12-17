@@ -55,7 +55,7 @@ export default class ApiResponse {
       const item = this.createItem()
         .setLabel(label)
         .setToFolder()
-        .setPath(pathPrefix + path ?? '');
+        .setPath(pathPrefix + (path ?? ''));
       if (searchFor !== undefined) {
         item.setActionSearch(searchFor);
       }

@@ -62,7 +62,7 @@ export class AllFilesController {
     return this.allFilesService.setWatched(fileId, false);
   }
 
-  @Get('watched-title/:titleId/:seasonId?/:versionId?')
+  @Get('watched-title/:titleId{/:seasonId}{/:versionId}')
   markTitleWatched(
     @Param('titleId') titleId: string,
     @Param('seasonId') seasonId: string,
@@ -76,7 +76,7 @@ export class AllFilesController {
     );
   }
 
-  @Get('unwatched-title/:titleId/:seasonId?/:versionId?')
+  @Get('unwatched-title/:titleId{/:seasonId}{/:versionId}')
   markTitleUnwatched(
     @Param('titleId') titleId: string,
     @Param('seasonId') seasonId: string,
@@ -148,7 +148,7 @@ export class AllFilesController {
   }
 
   /** versionId: any file of a version (release) of the season */
-  @Get(':titleId/:seasonId?/:versionId?')
+  @Get(':titleId{/:seasonId}{/:versionId}')
   getTitle(
     @Param('titleId') titleId: string, //actually a number, how to cast?
     @Param('seasonId') seasonId: string, //actually a number, how to cast?

@@ -21,6 +21,6 @@ export class KodiApiModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(KodiApiUrlRewriteMiddleware)
-      .forRoutes({ path: '/api*', method: RequestMethod.ALL });
+      .forRoutes({ path: '/api{/*path}', method: RequestMethod.ALL });
   }
 }

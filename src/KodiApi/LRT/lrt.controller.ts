@@ -1,5 +1,4 @@
-import { Controller, Get, Param, Query, Req } from '@nestjs/common';
-import { Request } from 'express';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { LrtService } from './lrt.service';
 import ApiResponse from '../Dto/api-response.dto';
 import { RecentSearchesService } from '../RecentSearches/recent-searches.service';
@@ -41,10 +40,8 @@ export class LrtController {
     return this.lrtService.searchCategories(topic);
   }
 
-  @Get('play/*')
-  async getPlay(@Req() request: Request, @Param() params: string[]) {
-    const mediaUrl = params[0];
-
-    return this.lrtService.getPlayableItem(mediaUrl);
+  @Get('play/*mediaUrl')
+  async getPlay(@Param('mediaUrl') mediaUrl: string[]) {
+    return this.lrtService.getPlayableItem(mediaUrl.join('/'));
   }
 }

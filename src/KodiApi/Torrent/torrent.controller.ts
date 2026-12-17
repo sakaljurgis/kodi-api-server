@@ -49,14 +49,12 @@ export class TorrentController {
     return this.torrService.add(torrId);
   }
 
-  @Get('custom-menu/:provider')
-  async getCustomMenu(@Param() params: string[]) {
-    return this.torrService.getCustomMenu(params['provider'], '');
-  }
-
-  @Get('custom-menu/:provider/*')
-  async getCustomMenuAction(@Param() params: string[]) {
-    return this.torrService.getCustomMenu(params['provider'], params[0]);
+  @Get('custom-menu/:provider{/*path}')
+  async getCustomMenu(
+    @Param('provider') provider: string,
+    @Param('path') path: string[] = [],
+  ) {
+    return this.torrService.getCustomMenu(provider, path.join('/'));
   }
 
   @Get('delete/:id')

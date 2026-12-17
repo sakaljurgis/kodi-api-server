@@ -147,7 +147,9 @@ describe('StreamerService, over HTTP', () => {
     expect(stream.destroyed).toBe(false);
 
     // (not once(): that fails on the stream's "premature close" error)
-    const closed = new Promise((resolve) => stream.once('close', resolve));
+    const closed = new Promise<void>((resolve) =>
+      stream.once('close', resolve),
+    );
     player.destroy();
     await closed;
     expect(stream.bytesRead).toBeLessThan(file.length);
